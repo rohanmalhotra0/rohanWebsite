@@ -19,6 +19,7 @@ export default function ThemeProvider({ children }) {
 
   const setTheme = useCallback((next) => {
     document.documentElement.dataset.theme = next;
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', next);
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', THEME_COLORS[next]);
@@ -64,7 +65,7 @@ export default function ThemeProvider({ children }) {
               ],
             },
             {
-              duration: 600,
+              duration: 380,
               easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
               pseudoElement: '::view-transition-new(root)',
             }

@@ -1,6 +1,6 @@
 const FALLBACK = {
-  light: { bg: '#f3f2ee', fg: '#141414', line: '#dcdbd5', accent: '#ff5b14' },
-  dark: { bg: '#0e0e0d', fg: '#ecebe6', line: '#262624', accent: '#ff6a2b' },
+  light: { bg: '#f5f7fa', fg: '#12151a', line: '#dce1eb', accent: '#245cf5' },
+  dark: { bg: '#101317', fg: '#f5f7fa', line: '#22262e', accent: '#6ca0ff' },
 };
 
 /** Theme colours for the WebGL stage, read from the CSS custom properties. */

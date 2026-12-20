@@ -2,7 +2,7 @@
 export const GREETING =
   'Ask me about my projects, internships, research, or anything on my résumé.';
 
-/** Suggested questions: the left column on desktop, inside the panel on phones. */
+/** Suggested questions shown before the conversation starts. */
 export const SUGGESTIONS = [
   'What did you build at IBM?',
   'What was the Kalshi research about?',

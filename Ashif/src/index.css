@@ -1,35 +1,7 @@
 @import "tailwindcss";
 
-/* Hubot Sans at the only two points the site uses it: display (width 125%,
-   weight 800) and headings (width 112%, weight 700). Two static Latin cuts
-   of ~21 KB each instead of the 93 KB variable file; regenerate them with
-   scripts/subset-hubot.py. Other scripts fall back to Mona Sans. */
-@font-face {
-  font-family: "Hubot Sans";
-  src: url("./assets/fonts/hubot-display-latin.woff2") format("woff2");
-  font-weight: 800;
-  font-stretch: 125%;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
-    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
-    U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: "Hubot Sans";
-  src: url("./assets/fonts/hubot-heading-latin.woff2") format("woff2");
-  font-weight: 700;
-  font-stretch: 112%;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
-    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
-    U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
 /* Theme is driven by <html data-theme="light|dark">, set before first paint
-   from the saved choice or the OS preference (see index.html). */
+   from the saved choice (see index.html). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 /* Apple devices (set in index.html), for ⌘ vs Ctrl shortcut labels. */
@@ -39,8 +11,6 @@
   --font-sans:
     "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     sans-serif;
-  --font-display:
-    "Hubot Sans", "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
   /* System mono: it only shows up in key caps and the robot HUD, so a
      webfont isn't worth the download. */
   --font-mono:
@@ -69,40 +39,54 @@
   --color-input: var(--input);
 }
 
-/* Light: warm paper, ink, safety orange. */
+/* The same tokens drive the page, browser chrome and robot stage. */
+:root {
+  --gutter: clamp(1.25rem, 5vw, 2.5rem);
+  --top-bar: calc(5rem + env(safe-area-inset-top));
+  --dock-clearance: 0px;
+}
+
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f3f2ee;
-  --surface: #faf9f6;
-  --surface-2: #e9e8e3;
-  --fg: #141414;
-  --muted: #55554f;
-  --subtle: #6e6e68;
-  --line: #dcdbd5;
-  --line-strong: #c4c3bc;
-  --accent: #ff5b14;
-  --accent-ink: #141414;
-  --accent-strong: #b83a0a;
-  /* Form-field borders: 3:1 against the page (WCAG 1.4.11). */
-  --input: #8c8c86;
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #e9edf3;
+  --fg: #111318;
+  --muted: #4c5461;
+  --subtle: #636c7a;
+  --line: #dfe3ea;
+  --line-strong: #c8cfd9;
+  --accent: #245cf5;
+  --accent-ink: #ffffff;
+  --accent-strong: #174bce;
+  --input: #818998;
+  --raised: inset 0 1px 0 #fff, 0 1px 2px #1323440a, 0 5px 18px -8px #13234424;
 }
 
-/* Dark: graphite, not pure black. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0e0e0d;
-  --surface: #161615;
-  --surface-2: #1e1e1c;
-  --fg: #ecebe6;
-  --muted: #a3a29b;
-  --subtle: #85847e;
-  --line: #262624;
-  --line-strong: #3a3a37;
-  --accent: #ff6a2b;
-  --accent-ink: #141414;
-  --accent-strong: #ff7a3d;
-  --input: #636360;
+  --bg: #0d1016;
+  --surface: #191d25;
+  --surface-2: #242933;
+  --fg: #f6f8ff;
+  --muted: #b6c0cf;
+  --subtle: #98a3b7;
+  --line: #2b313d;
+  --line-strong: #404958;
+  --accent: #85acff;
+  --accent-ink: #081228;
+  --accent-strong: #93b9ff;
+  --input: #697487;
+  --raised: inset 0 1px 0 #ffffff12, 0 1px 2px #0003, 0 6px 24px -8px #0006;
+}
+
+@media (width < 64rem) {
+  :root {
+    --top-bar: calc(3.75rem + env(safe-area-inset-top));
+    --dock-clearance: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+  body:has(#top) { padding-bottom: var(--dock-clearance); }
 }
 
 @layer base {
@@ -112,24 +96,17 @@
     border-color: var(--line);
   }
 
-  /* Anchor jumps land just under the fixed navbar: 56px below lg, 64px at
-     lg and up (plus the iOS safe area). Sections don't add their own
-     scroll-margin, so the two never stack. */
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: calc(3.5rem + env(safe-area-inset-top));
+    scroll-padding-top: var(--top-bar);
+    scroll-padding-bottom: var(--dock-clearance);
     -webkit-text-size-adjust: 100%;
-  }
-
-  @media (min-width: 64rem) {
-    html {
-      scroll-padding-top: calc(4rem + env(safe-area-inset-top));
-    }
   }
 
   body {
     margin: 0;
     min-width: 320px;
+    letter-spacing: -0.014em;
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
@@ -169,30 +146,19 @@
   }
 }
 
-/* Page container: 78rem max with responsive gutters (16px on phones). */
 @utility container-page {
   width: 100%;
-  max-width: 78rem;
+  max-width: 80rem;
   margin-inline: auto;
-  padding-inline: clamp(1rem, 4vw, 2.5rem);
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
 }
 
-/* Wide, heavy display type for the name and big moments. */
-@utility type-display {
-  font-family: var(--font-display);
-  font-stretch: 125%;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 0.9;
-}
-
-/* Section headings: wide but calmer than display. */
 @utility type-heading {
-  font-family: var(--font-display);
-  font-stretch: 112%;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  font-family: var(--font-sans);
+  font-weight: 660;
+  letter-spacing: -0.055em;
+  line-height: 1.06;
 }
 
 /* Underlined text link that warms to the accent on hover. */

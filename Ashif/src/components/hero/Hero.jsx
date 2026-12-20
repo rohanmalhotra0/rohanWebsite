@@ -1,66 +1,80 @@
+import { ArrowDown, FileText, Github, Linkedin, Mail } from 'lucide-react';
 import { profile } from '@/data/portfolioData';
 import Button from '@/components/primitives/Button';
 import RobotStage from './RobotStage';
+import './hero.css';
 
-const city = profile.location.split(',')[0];
-
+const [first, last] = profile.name.split(' ');
 const LINKS = [
-  { label: 'GitHub', href: profile.github, external: true },
-  { label: 'LinkedIn', href: profile.linkedin, external: true },
-  { label: 'Email', href: `mailto:${profile.email}` },
+  { label: 'GitHub', href: profile.github, icon: Github, external: true },
+  { label: 'LinkedIn', href: profile.linkedin, icon: Linkedin, external: true },
+  { label: 'Email', href: `mailto:${profile.email}`, icon: Mail },
 ];
+
+function Location() {
+  return (
+    <p className="hero-location">
+      <svg
+        viewBox="0 0 68 28"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path
+          pathLength="1"
+          d="M1 26h4v-8h4v-5h4v10h3V10h1.6V7H19V1v6h1.4v3H22v12h3v-7h5v5h3V9l4-3v16h3v-8h1.7v-3h1.5V5v6h1.5v3H46v9h3v-8h5v5h4v-3h4v9h5"
+        />
+      </svg>
+      {profile.location}
+    </p>
+  );
+}
 
 export default function Hero() {
   return (
-    <section id="top" className="relative overflow-x-clip">
-      {/* DOM order is name, actions, stage (reading and tab order); from lg the
-          grid places the stage in the right-hand columns. */}
-      <div className="container-page grid min-h-svh grid-cols-1 content-start pb-10 pt-[4.75rem] sm:pt-24 lg:grid-cols-12 lg:grid-rows-[1fr_auto_auto_1fr] lg:gap-x-8 lg:pb-10">
-        <div className="relative z-10 lg:col-span-5 lg:row-start-2">
-          {/* "Malhotra" is ~5.2em wide in Hubot Sans: on phones size it to the
-              gutters (with margin to spare); from lg it is a fixed display size. */}
-          <h1 className="type-display text-[length:min(calc((100vw_-_2rem)/5.6),4.5rem)] text-fg lg:text-[length:clamp(3.25rem,8vw,7.5rem)]">
-            {profile.name}
+    <section id="top" className="hero" aria-labelledby="hero-name">
+      <div className="container-page hero-layout">
+        <div className="hero-bio">
+          <Location />
+          <h1 id="hero-name">
+            {first} <br />
+            {last}
+            <span aria-hidden="true" />
           </h1>
-          <p className="mt-5 max-w-[34rem] text-pretty text-base leading-[1.65] text-muted sm:text-[17px] lg:mt-7">
-            {profile.intro}
+          <p className="hero-intro">
+            I study math and CS at <a href="#education">NYU Courant</a>. At{' '}
+            <a href="#project/spot-vision">IBM</a>, I built this fetch demo on a real Spot robot. My
+            work at <a href="#research">Kalshi</a> focused on hedging income risk.
           </p>
-        </div>
-
-        <div className="relative z-10 mt-6 lg:col-span-5 lg:row-start-3 lg:mt-9">
-          <div className="flex flex-wrap gap-3">
-            <Button href="#projects" size="lg">
-              View projects
+          <div className="hero-actions">
+            <Button size="lg" variant="accent" href="#projects">
+              View projects <ArrowDown size={18} aria-hidden="true" />
             </Button>
-            <Button href="#/resume" variant="secondary" size="lg">
-              Résumé
+            <Button size="lg" variant="secondary" href="#/resume">
+              <FileText size={17} strokeWidth={1.8} aria-hidden="true" /> Résumé
             </Button>
           </div>
-          <ul className="mt-2 flex flex-wrap gap-x-6 text-[15px]">
-            {LINKS.map(({ label, href, external }) => (
-              <li key={label}>
-                <a
-                  href={href}
-                  target={external ? '_blank' : undefined}
-                  rel={external ? 'noreferrer' : undefined}
-                  className="group inline-flex min-h-11 items-center gap-1 text-fg"
-                >
-                  <span className="link group-hover:decoration-accent">{label}</span>
-                  {external ? (
-                    <span aria-hidden="true" className="text-subtle">
-                      ↗
-                    </span>
-                  ) : null}
-                </a>
-              </li>
-            ))}
+          <ul className="hero-social">
+            {LINKS.map(({ href, label, external, icon }) => {
+              const Icon = icon;
+              return (
+                <li key={label}>
+                  <a
+                    href={href}
+                    target={external ? '_blank' : undefined}
+                    rel={external ? 'noreferrer' : undefined}
+                  >
+                    <Icon size={17} strokeWidth={1.9} aria-hidden="true" /> {label}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
-          <p className="mt-2 text-sm text-subtle lg:mt-8">
-            {city} · Graduating {profile.graduation}
-          </p>
         </div>
-
-        <RobotStage className="mt-2 lg:col-span-7 lg:col-start-6 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:self-center" />
+        <RobotStage />
       </div>
     </section>
   );

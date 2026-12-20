@@ -1,209 +1,133 @@
-import { useEffect, useRef } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, X } from 'lucide-react';
-import { profile, sections } from '@/data/portfolioData';
-import Button from '@/components/primitives/Button';
-import { cn } from '@/lib/utils';
-import { SearchButton, Wordmark } from './BarControls';
-import ThemeToggle from './ThemeToggle';
-import { useFocusTrap, useModalFocus, useReducedMotion, useScrollLock } from './hooks';
-import { isPlainClick } from './navigation';
-import { BAR_ROW, ICON_BUTTON } from './styles';
-
-const EASE = [0.16, 1, 0.3, 1];
-const MotionDiv = motion.div;
-const MotionLi = motion.li;
+import { useLayoutEffect, useRef } from 'react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  ChevronRight,
+  FileText,
+  GraduationCap,
+  Mail,
+  MessageCircle,
+  UserRound,
+  X,
+} from 'lucide-react';
+import { profile } from '@/data/portfolioData';
+import { focusChat } from '@/lib/events';
+import { useScrollLock } from './hooks';
+import { ICON_BUTTON } from './styles';
 
 const LINKS = [
-  { label: 'GitHub', href: profile.github, external: true },
-  { label: 'LinkedIn', href: profile.linkedin, external: true },
-  { label: 'Email', href: `mailto:${profile.email}` },
+  ['about', 'About me', UserRound],
+  ['education', 'Education', GraduationCap],
+  ['research', 'Research papers', BookOpen],
+  ['/resume', 'Résumé', FileText],
+  ['contact', 'Contact', Mail],
 ];
 
-/**
- * Full-screen menu for small screens. Modal: focus is trapped while open and
- * handed back to the menu button on close; Esc, the close button, or a tap on
- * empty space closes it. Its top row repeats the navbar so it opens in place.
- * `onNavigate(id)` runs before an in-page link scrolls, `onSearch` opens the
- * palette (`onSearchIntent` warms it), and `triggerRef` (the menu button) gets
- * focus back on close.
- */
-export default function MobileMenu({
-  open,
-  onClose,
-  active,
-  onNavigate,
-  onSearch,
-  onSearchIntent,
-  triggerRef,
-}) {
-  const sheetRef = useRef(null);
-  const closeRef = useRef(null);
-
+export default function MobileMenu({ open, onClose, onNavigate }) {
+  const sheet = useRef(null);
+  const origin = useRef(null);
   useScrollLock(open);
-  useFocusTrap(sheetRef, open);
-  const restoreFocus = useModalFocus(open, {
-    initialRef: closeRef,
-    containerRef: sheetRef,
-    returnRef: triggerRef,
-  });
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      restoreFocus.current = true;
-      onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, restoreFocus]);
-
-  const close = ({ restore = true } = {}) => {
-    restoreFocus.current = restore;
-    onClose();
-  };
-
-  // In-page links: the anchor does the scrolling (fragment navigation also
-  // moves the focus starting point there), so just close and tell the spy.
-  const onSectionClick = (id) => (event) => {
-    if (!isPlainClick(event)) return;
-    event.currentTarget.blur();
-    onNavigate(id);
-    close({ restore: false });
-  };
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    if (!open) return;
+    el.showModal();
+    return () => el.close();
+  }, [open]);
 
   return (
-    <AnimatePresence>
-      {open ? (
-        <Sheet
-          key="sheet"
-          sheetRef={sheetRef}
-          closeRef={closeRef}
-          active={active}
-          onClose={() => close()}
-          onSectionClick={onSectionClick}
-          onLeave={() => close({ restore: false })}
-          onSearch={onSearch}
-          onSearchIntent={onSearchIntent}
-        />
-      ) : null}
-    </AnimatePresence>
-  );
-}
-
-function Sheet({
-  sheetRef,
-  closeRef,
-  active,
-  onClose,
-  onSectionClick,
-  onLeave,
-  onSearch,
-  onSearchIntent,
-}) {
-  const reduceMotion = useReducedMotion();
-  const rise = (i) =>
-    reduceMotion
-      ? {}
-      : {
-          initial: { opacity: 0, y: 10 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.35, delay: 0.04 + i * 0.03, ease: EASE },
-        };
-
-  return (
-    <MotionDiv
-      ref={sheetRef}
+    <dialog
+      ref={sheet}
       id="mobile-menu"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Menu"
+      aria-label="More"
       data-nav-dialog=""
-      className="fixed inset-0 z-[60] flex flex-col overflow-y-auto overscroll-contain bg-bg lg:hidden"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.15, ease: EASE } }}
-      transition={{ duration: 0.2, ease: EASE }}
-      // The sheet's empty space is its backdrop: a tap there closes it.
+      className="mobile-sheet"
+      onCancel={onClose}
       onClick={(event) => {
-        if (!event.target.closest('a, button')) onClose();
+        if (event.target === sheet.current) onClose();
       }}
     >
-      <div className="shrink-0 pt-[env(safe-area-inset-top)]">
-        <div className={BAR_ROW}>
-          <Wordmark onClick={onSectionClick('top')} />
-          <div className="flex items-center">
-            <SearchButton onClick={onSearch} onIntent={onSearchIntent} />
-            <ThemeToggle className={ICON_BUTTON} />
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={onClose}
-              aria-label="Close menu"
-              className={cn(ICON_BUTTON, '-mr-3 text-fg')}
-            >
-              <X className="size-5" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
+      <div className="sheet-inner">
+        <div
+          className="sheet-handle"
+          aria-hidden="true"
+          onPointerDown={(event) => {
+            origin.current = event.clientY;
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (origin.current == null) return;
+            const dy = Math.max(0, event.clientY - origin.current);
+            sheet.current.style.translate = '0 ' + dy + 'px';
+          }}
+          onPointerCancel={() => {
+            origin.current = null;
+            sheet.current.style.translate = '';
+          }}
+          onPointerUp={(event) => {
+            if (origin.current != null && event.clientY - origin.current > 60) onClose();
+            origin.current = null;
+            sheet.current.style.translate = '';
+          }}
+        />
+        <div className="mb-3 flex items-center justify-between pl-2">
+          <h2 className="text-[25px] font-semibold tracking-tight">More</h2>
+          <button className={ICON_BUTTON} type="button" onClick={onClose} aria-label="Close menu">
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
-      </div>
-
-      {/* Same name as the bar's nav: only one of the two is ever exposed. */}
-      <nav aria-label="Primary" className="container-page shrink-0 pt-5">
-        <ul className="border-t border-line">
-          {sections.map((section, i) => {
-            const isActive = active === section.id;
+        <nav aria-label="More destinations">
+          {LINKS.map(([id, label, icon]) => {
+            const Icon = icon;
             return (
-              <MotionLi key={section.id} {...rise(i)} className="border-b border-line">
-                <a
-                  href={`#${section.id}`}
-                  onClick={onSectionClick(section.id)}
-                  aria-current={isActive ? 'true' : undefined}
-                  className="type-heading flex min-h-14 items-center text-[1.75rem] text-fg transition-opacity active:opacity-60 md:min-h-20 md:text-[2.75rem]"
-                >
-                  <span
-                    className={cn(
-                      'underline-offset-[0.3em]',
-                      isActive && 'underline decoration-accent decoration-2'
-                    )}
-                  >
-                    {section.label}
-                  </span>
-                </a>
-              </MotionLi>
+              <a
+                key={id}
+                href={'#' + id}
+                onClick={() => {
+                  onClose();
+                  onNavigate(id);
+                }}
+              >
+                <Icon aria-hidden="true" />
+                {label}
+                <ChevronRight aria-hidden="true" />
+              </a>
             );
           })}
-        </ul>
-      </nav>
-
-      <MotionDiv
-        {...rise(sections.length)}
-        className="container-page mt-auto shrink-0 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-8"
-      >
-        <Button href="#/resume" variant="secondary" size="lg" onClick={onLeave} className="w-full">
-          Résumé
-        </Button>
-        <ul className="mt-2 flex items-center justify-between">
-          {LINKS.map((link) => (
-            <li key={link.label}>
-              <a
-                href={link.href}
-                target={link.external ? '_blank' : undefined}
-                rel={link.external ? 'noreferrer' : undefined}
-                onClick={onClose}
-                className="inline-flex h-11 items-center gap-1 text-[15px] text-muted transition-colors hover:text-fg active:text-fg"
-              >
-                {link.label}
-                {link.external ? (
-                  <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                ) : null}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </MotionDiv>
-    </MotionDiv>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              requestAnimationFrame(() => focusChat());
+            }}
+          >
+            <MessageCircle aria-hidden="true" />
+            Ask RohanGPT
+            <ArrowUpRight aria-hidden="true" />
+          </button>
+        </nav>
+        <div className="mt-3 flex justify-evenly text-sm font-medium text-accent-strong">
+          <a
+            href={profile.github}
+            className="inline-flex min-h-11 items-center"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub
+          </a>
+          <a
+            href={profile.linkedin}
+            className="inline-flex min-h-11 items-center"
+            target="_blank"
+            rel="noreferrer"
+          >
+            LinkedIn
+          </a>
+          <a href={`mailto:${profile.email}`} className="inline-flex min-h-11 items-center">
+            Email
+          </a>
+        </div>
+      </div>
+    </dialog>
   );
 }

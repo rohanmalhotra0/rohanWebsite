@@ -1,48 +1,54 @@
-import { ArrowUpRight } from 'lucide-react';
-import Reveal from '@/components/primitives/Reveal';
+import { ArrowUpRight, ArrowRight, Download, Github, Linkedin, FileText } from 'lucide-react';
 import { Container, Section, SectionHeader } from '@/components/primitives/Section';
 import { profile } from '@/data/portfolioData';
 import ContactForm from './ContactForm';
 import EmailLine from './EmailLine';
 
-const INTRO =
-  'I’m interested in applied AI, robotics, quantitative systems, and developer tools. Send me a note if the work overlaps.';
-
 const LINKS = [
-  { label: 'LinkedIn', href: profile.linkedin, external: true },
-  { label: 'GitHub', href: profile.github, external: true },
-  // The pair reads as "the page" and "the file".
-  { label: 'Résumé', href: '#/resume' },
-  { label: 'Download résumé (PDF)', href: profile.resumeUrl, download: true },
+  { label: 'LinkedIn', href: profile.linkedin, external: true, icon: Linkedin },
+  { label: 'GitHub', href: profile.github, external: true, icon: Github },
+  { label: 'View résumé', href: '#/resume', icon: FileText },
 ];
 
-function ContactLinks({ className }) {
+function ContactLinks() {
   return (
-    <ul className={className}>
-      {LINKS.map(({ label, href, external, download }) => (
-        <li key={label} className="border-b border-line first:border-t">
-          <a
-            href={href}
-            target={external ? '_blank' : undefined}
-            rel={external ? 'noreferrer' : undefined}
-            download={download || undefined}
-            className="group flex min-h-12 items-center gap-1.5 text-[15px] font-medium text-fg"
-          >
-            <span className="underline decoration-transparent decoration-1 underline-offset-[0.22em] transition-[text-decoration-color] duration-150 group-hover:decoration-accent">
+    <ul className="mt-6 grid max-w-md grid-cols-2 border-t border-line md:block">
+      {LINKS.map((item) => {
+        const { label, href, icon: Icon, external } = item;
+        return (
+          <li key={label} className="flex items-center gap-4 border-b border-line last:col-span-2 max-md:first:pr-5 max-md:nth-2:pl-3">
+            <a
+              href={href}
+              target={external ? '_blank' : undefined}
+              rel={external ? 'noreferrer' : undefined}
+              className="group flex min-h-[3.25rem] grow items-center gap-3 text-[15px] font-medium transition-colors hover:text-accent-strong"
+            >
+              <Icon className="size-[18px]" aria-hidden="true" />
               {label}
-            </span>
-            {external ? (
-              <>
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-4 text-subtle transition-[translate,color] duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-fg"
-                />
-                <span className="sr-only"> (opens in a new tab)</span>
-              </>
-            ) : null}
-          </a>
-        </li>
-      ))}
+              {external ? (
+                <>
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="ml-auto size-[18px] text-subtle transition-[translate,color] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-strong"
+                  />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </>
+              ) : <ArrowRight aria-hidden="true" className="size-4 text-subtle" />}
+            </a>
+            {!external && (
+              <a
+                href={profile.resumeUrl}
+                download
+                aria-label="Download résumé as PDF"
+                className="flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent-strong hover:underline"
+              >
+                PDF
+                <Download className="size-4" aria-hidden="true" />
+              </a>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -51,17 +57,17 @@ export default function Contact() {
   return (
     <Section id="contact">
       <Container>
-        <SectionHeader title="Contact" description={INTRO} />
-        {/* Everything ends on a column line. md: stacked, the list stops at column 7 (one gutter
-            before the description) and the form spans the full grid. lg: form from column 8. */}
-        <div className="mt-12 grid gap-14 sm:mt-16 md:grid-cols-12 md:gap-x-8">
-          <Reveal className="md:col-span-12 md:grid md:grid-cols-subgrid md:content-start lg:col-span-7">
-            <EmailLine className="md:col-span-12 lg:col-span-7" />
-            <ContactLinks className="mt-8 sm:mt-10 md:col-span-7 lg:col-span-4" />
-          </Reveal>
-          <Reveal delay={0.08} className="md:col-span-12 lg:col-span-5 lg:col-start-8">
-            <ContactForm />
-          </Reveal>
+        <SectionHeader title="Contact" />
+        <div className="mt-6 grid gap-9 sm:mt-9 md:grid-cols-[5fr_6fr] md:gap-12 lg:gap-20">
+          <div className="min-w-0">
+            <EmailLine />
+            <p className="mt-3 max-w-[45ch] text-pretty text-base leading-relaxed text-muted">
+              I’m interested in applied AI, robotics, quantitative systems and developer tools.
+              If our work overlaps, I’d love to hear from you.
+            </p>
+            <ContactLinks />
+          </div>
+          <ContactForm />
         </div>
       </Container>
     </Section>

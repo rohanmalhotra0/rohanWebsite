@@ -1,187 +1,195 @@
-import { memo } from 'react';
-import { motion } from 'motion/react';
+import { memo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ProjectLinks } from './ProjectLinks';
-import TypeCover from './TypeCover';
-import {
-  FLIGHT,
-  focalPoint,
-  imageSize,
-  INSTANT,
-  mediaLayoutId,
-  projectHash,
-  projectMeta,
-} from './projectData';
-import { canHover } from './viewerDom';
+import { imageSize, projectHash, shouldOpenHere } from './projectData';
+import refrax from './Refrax.svg';
+import nightShift from './NightShift.svg';
 
-const MotionDiv = motion.div;
+// Concise captions for browsing. The original screenshots and full write-ups
+// stay in the viewer, including for projects with illustrated covers.
+const captions = {
+  'epm-wizard': 'Build Oracle forms in plain English',
+  'spot-vision': 'Real-time object retrieval at IBM',
+  refrax: '3D market data and numerical models',
+  casen: 'Consulting interviews with a voice coach',
+  nightshift: 'Automated job applications and tracking',
+  'epm-interactive-guide': 'A hands-on guide to financial planning',
+};
 
-/**
- * One featured project: a 16:10 image with its caption beneath (or beside it,
- * for the wide rows). The title links to the project's deep link and its
- * stretched ::after makes the whole card clickable; the image takes its own clicks.
- *
- * The image frame shares a layoutId with the viewer's image. While the viewer
- * is open its layout transition is instant, so nothing animates behind the
- * scrim; once it closes, the frame flies back into place. Memoized so cards
- * re-render only when the viewer opens or closes.
- */
-const FeaturedCard = memo(function FeaturedCard({
-  project,
-  index,
-  layout,
-  viewerOpen,
-  onOpen,
-  onPreload,
-}) {
+const covers = {
+  'epm-wizard': {
+    backdrop: 'bg-[#2258f7]',
+    frame: 'w-[85%] -rotate-[5deg] shadow-2xl rounded-[3cqw] overflow-hidden',
+  },
+  'spot-vision': { backdrop: 'bg-[#efece8]', frame: 'w-full' },
+  refrax: { src: refrax, frame: 'w-full' },
+  casen: {
+    backdrop: 'bg-[#f2e9d3]',
+    frame: 'w-[55%] aspect-[1.11] -rotate-[6deg] overflow-hidden shadow-xl',
+    image: 'w-[265%] max-w-none -translate-x-[53.2%] -translate-y-[20%]',
+  },
+  nightshift: { src: nightShift, frame: 'w-full' },
+  'epm-interactive-guide': {
+    backdrop: 'bg-[#c9e5ef]',
+    frame:
+      'w-[86%] translate-y-[12%] rounded-t-[2.5cqw] ring-[0.85cqw] ring-[#20293b] shadow-xl overflow-hidden',
+  },
+};
+
+function Cover({ project }) {
   const { width, height } = imageSize(project);
-  const wide = layout !== 'grid';
-  const flipped = layout === 'end';
-  const href = projectHash(project.slug);
-
-  // A mouse click (not Enter) on a hover device means the image is zoomed.
-  const open = (event) => onOpen(index, { fromHover: event.detail > 0 && canHover() });
-
-  // The title links to the project's deep link: a modified click opens it in a
-  // new tab, a plain click opens the viewer here.
-  const openFromLink = (event) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    open(event);
-  };
-
-  const caption = (
-    <>
-      <h3
-        className={cn(
-          'type-heading text-balance text-fg',
-          wide ? 'text-2xl sm:text-3xl lg:text-[2.5rem] lg:leading-[1.05]' : 'mt-5 text-2xl sm:mt-6'
-        )}
-      >
-        {/* Its ::after covers the card, so the whole card is one target. */}
-        <a
-          href={href}
-          aria-haspopup="dialog"
-          data-project-trigger={`card:${project.slug}`}
-          onClick={openFromLink}
-          className="decoration-fg/30 decoration-2 underline-offset-[0.14em] outline-none after:absolute after:inset-0 after:content-[''] group-hover:underline"
-        >
-          {project.title}
-        </a>
-      </h3>
-      <p
-        className={cn(
-          'mt-3 max-w-xl text-pretty leading-relaxed text-muted',
-          wide ? 'text-base' : 'text-[15px] sm:text-base'
-        )}
-      >
-        {project.description}
-      </p>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <p className="text-sm text-subtle">{projectMeta(project)}</p>
-        <ProjectLinks project={project} className="relative z-10" />
-      </div>
-    </>
-  );
-
+  const cover = covers[project.slug] || {};
   return (
-    <li
+    <div
+      aria-hidden="true"
       className={cn(
-        // From md the list has no row gap (it would leak into the subgrid
-        // rows); items space themselves with bottom padding instead.
-        layout === 'end' ? '' : 'md:pb-16 lg:pb-20',
-        wide
-          ? 'md:col-span-2 lg:col-span-12'
-          : // Image, title, description and meta are rows of a subgrid, so
-            // captions of different lengths still line up across the pair.
-            'md:row-span-4 md:grid md:grid-rows-subgrid lg:col-span-6'
+        '@container relative grid aspect-[8/5] w-full place-items-center overflow-hidden rounded-[18px] bg-surface-2 after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-fg/5 after:ring-inset dark:after:ring-fg/10',
+        cover.backdrop
       )}
     >
-      <article
-        data-project-card={project.slug}
+      <div className="grid size-full place-items-center transition-transform duration-500 ease-out-expo group-hover:scale-[1.04] group-active:scale-[0.98]">
+        <div className={cover.frame}>
+          <img
+            src={cover.src || project.imageUrl}
+            alt=""
+            width={cover.src ? 640 : width}
+            height={cover.src ? 400 : height}
+            loading="lazy"
+            decoding="async"
+            draggable="false"
+            className={cn('block w-full', cover.image)}
+          />
+        </div>
+      </div>
+      {project.slug === 'spot-vision' && (
+        <svg className="absolute inset-0 size-full" viewBox="0 0 640 400" fill="none">
+          <path
+            d="M90 66V24h42M90 334v42h42M550 66V24h-42m42 310v42h-42"
+            stroke="#2053f1"
+            strokeWidth="4"
+          />
+          <path d="M302 200h36m-18-18v36" stroke="#fff" strokeWidth="3" />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+const FeaturedCard = memo(function FeaturedCard({ project, index, onOpen, onPreload }) {
+  return (
+    <li className="min-w-0 snap-start" data-project-card={project.slug}>
+      <a
+        className="group block rounded-[18px]"
+        href={projectHash(project.slug)}
+        aria-haspopup="dialog"
+        data-project-trigger={`card:${project.slug}`}
         onPointerEnter={onPreload}
         onFocus={onPreload}
-        className={cn(
-          'group relative',
-          wide
-            ? 'lg:grid lg:grid-cols-12 lg:gap-x-8'
-            : 'md:row-span-4 md:grid md:grid-rows-subgrid'
-        )}
+        onClick={(event) => {
+          if (!shouldOpenHere(event)) return;
+          event.preventDefault();
+          onOpen(index, event.currentTarget);
+        }}
       >
-        {/* Sits above the title's stretched area so the image itself takes the
-            click; the title link remains the keyboard and screen reader control. */}
-        <div
-          data-project-media
-          onClick={open}
-          className={cn(
-            'relative z-10 cursor-pointer rounded-lg outline-offset-4 outline-accent-strong group-has-[[data-project-trigger]:focus-visible]:outline-2',
-            wide && 'lg:col-span-8',
-            flipped && 'lg:col-start-5 lg:row-start-1'
-          )}
-        >
-          <MotionDiv
-            layoutId={mediaLayoutId(project.slug)}
-            transition={viewerOpen ? INSTANT : FLIGHT}
-            style={{ borderRadius: 8 }}
-            className="relative aspect-[16/10] overflow-hidden bg-surface-2 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-fg/10"
-          >
-            {project.imageUrl ? (
-              <img
-                src={project.imageUrl}
-                alt={project.imageAlt || ''}
-                width={width}
-                height={height}
-                loading="lazy"
-                decoding="async"
-                draggable="false"
-                className="size-full object-cover transition-transform duration-700 ease-out-expo group-hover:scale-[1.02]"
-                style={{ objectPosition: focalPoint(project) }}
-              />
-            ) : (
-              <TypeCover project={project} />
-            )}
-          </MotionDiv>
+        <Cover project={project} />
+        <div className="mt-4 flex items-start justify-between gap-3">
+          <h3 className="text-xl leading-tight font-semibold tracking-[-0.035em] text-balance transition-colors group-hover:text-accent-strong lg:text-[22px]">
+            {project.title}
+          </h3>
+          <ArrowUpRight
+            aria-hidden="true"
+            strokeWidth={1.75}
+            className="mt-0.5 size-5 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          />
         </div>
-
-        {wide ? (
-          <div
-            className={cn(
-              'mt-5 sm:mt-6 lg:col-span-4 lg:mt-0 lg:self-end',
-              flipped && 'lg:col-start-1 lg:row-start-1'
-            )}
-          >
-            {caption}
-          </div>
-        ) : (
-          caption
-        )}
-      </article>
+        <p className="mt-1.5 text-[15px] leading-snug text-pretty text-muted">
+          {captions[project.slug] || project.description}
+        </p>
+      </a>
     </li>
   );
 });
 
-/**
- * Featured work, laid out like a portfolio: the first project wide with its
- * caption beside it, then a two-column grid. When the grid would leave an
- * orphan, the last project closes the set as a mirrored wide row.
- */
-function FeaturedWork({ projects, viewerOpen, onOpen, onPreload }) {
-  const endWide = (projects.length - 1) % 2 === 1;
+function FeaturedWork({ projects, onOpen, onPreload }) {
+  const track = useRef(null);
+  const [active, setActive] = useState(0);
+
+  // A native horizontal scroller on phones. Progress follows trackpad and touch
+  // scrolling as well as the accessible previous/next buttons.
+  const updateIndex = (event) => {
+    const list = event.currentTarget;
+    const step = list.scrollWidth - list.clientWidth;
+    if (step <= 0) return;
+    const position = Math.max(0, Math.min(1, list.scrollLeft / step));
+    setActive(Math.round(position * (projects.length - 1)));
+  };
+
+  const move = (delta) => {
+    const list = track.current;
+    const left = ((list.scrollWidth - list.clientWidth) * (active + delta)) / (projects.length - 1);
+    list.scrollTo({
+      left,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    });
+  };
 
   return (
-    <ul className="mt-14 grid gap-x-8 gap-y-14 sm:mt-20 sm:gap-y-16 md:grid-cols-2 md:gap-y-0 lg:grid-cols-12">
-      {projects.map((project, i) => (
-        <FeaturedCard
-          key={project.slug}
-          project={project}
-          index={i}
-          layout={i === 0 ? 'lead' : endWide && i === projects.length - 1 ? 'end' : 'grid'}
-          viewerOpen={viewerOpen}
-          onOpen={onOpen}
-          onPreload={onPreload}
-        />
-      ))}
-    </ul>
+    <>
+      <ul
+        ref={track}
+        aria-label="Featured projects"
+        onScroll={updateIndex}
+        className="-mx-2 grid snap-x snap-mandatory scroll-px-2 auto-cols-[100%] grid-flow-col gap-4 overflow-x-auto overscroll-x-contain p-2 [scrollbar-width:none] sm:mx-0 sm:grid-flow-row sm:grid-cols-2 sm:gap-x-6 sm:gap-y-10 sm:overflow-visible sm:p-0 lg:grid-cols-3 lg:gap-x-7 [&::-webkit-scrollbar]:hidden"
+      >
+        {projects.map((project, index) => (
+          <FeaturedCard
+            key={project.slug}
+            project={project}
+            index={index}
+            onOpen={onOpen}
+            onPreload={onPreload}
+          />
+        ))}
+      </ul>
+      <div className="mt-2 flex items-center justify-between max-[360px]:mt-0 sm:hidden">
+        <div className="flex gap-[5px]">
+          {projects.map(({ slug }, index) => (
+            <span
+              key={slug}
+              className={cn(
+                'h-[6px] rounded-full transition-all duration-200',
+                active === index ? 'w-5 bg-accent' : 'w-[6px] bg-line-strong'
+              )}
+            />
+          ))}
+          <p role="status" className="sr-only">
+            {active + 1} of {projects.length}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            aria-label="Previous featured project"
+            disabled={!active}
+            onClick={() => move(-1)}
+            className="grid size-11 place-items-center rounded-full border border-line-strong disabled:opacity-35"
+          >
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next featured project"
+            disabled={active === projects.length - 1}
+            onClick={() => move(1)}
+            className="grid size-11 place-items-center rounded-full border border-line-strong disabled:opacity-35"
+          >
+            <ArrowRight className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 

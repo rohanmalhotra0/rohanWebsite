@@ -1,0 +1,437 @@
+.hero {
+  overflow: clip;
+  padding-top: var(--top-bar);
+}
+.hero-layout {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  align-items: center;
+  padding-block: clamp(2.5rem, 5svh, 4rem) clamp(3.5rem, 7svh, 5rem);
+  min-height: min(75svh, 48rem);
+}
+.hero-bio {
+  position: relative;
+  z-index: 1;
+}
+.hero-location {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 530;
+  letter-spacing: -0.018em;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+.hero-location svg {
+  width: 62px;
+  color: var(--accent);
+}
+.hero h1 {
+  white-space: nowrap;
+  font-size: clamp(4.5rem, 8.6vw, 7.5rem);
+  font-weight: 665;
+  letter-spacing: -0.059em;
+  line-height: 0.93;
+  margin-left: -0.052em;
+}
+.hero h1 span {
+  display: inline-block;
+  width: 0.155em;
+  height: 0.155em;
+  margin-left: 0.055em;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.hero-intro {
+  font-size: clamp(1.04rem, 1.42vw, 1.25rem);
+  letter-spacing: -0.02em;
+  line-height: 1.55;
+  margin-top: clamp(22px, 2vw, 30px);
+  max-width: 24em;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.hero-intro a {
+  color: var(--fg);
+  font-weight: 590;
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+.hero-intro a:hover {
+  color: var(--accent-strong);
+}
+.hero-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: clamp(24px, 2.5vw, 34px);
+}
+.hero-actions a {
+  height: 50px;
+  padding-inline: 23px;
+}
+.hero-actions a:first-child {
+  gap: 14px;
+  background: #245cf5;
+  color: white;
+  box-shadow:
+    inset 0 1px 1px #ffffff52,
+    0 2px 3px #0a31891c,
+    0 6px 16px -5px #144ae459;
+}
+.hero-actions svg {
+  transition: translate 0.2s;
+}
+.hero-actions a:hover svg {
+  translate: 0 2px;
+}
+.hero-social {
+  display: flex;
+  margin-top: 24px;
+  gap: clamp(18px, 2.2vw, 32px);
+}
+.hero-social a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  font-weight: 530;
+  min-height: 44px;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+.hero-social a:hover {
+  color: var(--accent-strong);
+}
+.robot-stage {
+  position: relative;
+  margin-inline: -4% -8%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.robot-view {
+  position: relative;
+  container-type: size;
+  width: 100%;
+  aspect-ratio: 1.36;
+}
+.robot-nav {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: 52px;
+  margin: 3px auto 0;
+  width: fit-content;
+  align-items: center;
+}
+.robot-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: var(--raised);
+}
+.robot-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  padding-inline: 16px;
+  min-height: 38px;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: -0.015em;
+  border-radius: 100px;
+  transition:
+    background 0.2s,
+    scale 0.15s,
+    color 0.2s;
+}
+.robot-actions button:not(:disabled):hover {
+  background: var(--surface-2);
+}
+.robot-actions button:active {
+  scale: 0.95;
+}
+.robot-actions button[data-busy='true'] {
+  background: var(--surface-2);
+  color: var(--accent-strong);
+}
+.robot-actions button:disabled:not([data-busy='true']) {
+  color: var(--subtle);
+}
+.robot-actions svg {
+  color: var(--accent-strong);
+}
+@media (pointer: coarse) {
+  .robot-actions button {
+    min-height: 44px;
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.999rem) {
+  .hero-layout {
+    min-height: auto;
+    grid-template-columns: 47% 53%;
+    padding-block: 4rem;
+  }
+  .hero-intro {
+    max-width: 21em;
+  }
+  .hero-actions a {
+    padding-inline: 16px;
+    font-size: 14px;
+    height: 46px;
+  }
+  .hero-social {
+    margin-top: 15px;
+  }
+  .robot-view {
+    aspect-ratio: 1.12;
+  }
+}
+.spin-hint {
+  position: absolute;
+  width: 19%;
+  top: 1.25%;
+  right: 8%;
+  color: var(--accent-strong);
+  pointer-events: none;
+  rotate: 7deg;
+  transition: opacity 0.25s;
+}
+.spin-hint[data-hidden='true'] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-location path,
+  .spin-hint .ink-trail {
+    stroke-dasharray: 1;
+    animation: draw-line 0.85s var(--ease-out-quart) both;
+  }
+  .spin-hint {
+    animation: hint-in 0.4s 0.25s backwards;
+  }
+  .spin-hint .ink-trail {
+    animation-delay: 0.52s;
+  }
+  @keyframes draw-line {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes hint-in {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+  }
+}
+/* Scale the stage to the space left above the tab bar. Both safe areas
+   count, including in standalone mode on a notched phone. */
+@media (width < 48rem) {
+  .hero-layout {
+    display: flex;
+    flex-direction: column;
+    height: min(calc(100svh - var(--top-bar)), 60rem);
+    min-height: min-content;
+    padding-block: clamp(12px, 2.5svh, 28px) var(--dock-clearance);
+    max-width: 34rem;
+  }
+  .hero-bio {
+    width: 100%;
+    flex: none;
+  }
+  .hero-location {
+    font-size: 13px;
+    margin-bottom: 14px;
+    gap: 9px;
+  }
+  .hero-location svg {
+    width: 48px;
+  }
+  .hero h1 {
+    font-size: min(18vw, 8svh, 5rem);
+  }
+  .hero-intro {
+    font-size: 16px;
+    line-height: 1.5;
+    max-width: 27em;
+    margin-top: 15px;
+  }
+  .hero-actions {
+    margin-top: 17px;
+    gap: 10px;
+  }
+  .hero-actions a {
+    height: 46px;
+    font-size: 14px;
+    padding-inline: clamp(14px, 5vw, 21px);
+  }
+  .hero-actions a:first-child {
+    gap: 10px;
+  }
+  .hero-social {
+    display: none;
+  }
+  .robot-stage {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    width: calc(100% + 2 * var(--gutter));
+    min-height: clamp(210px, 63vw, 290px);
+    margin: 10px 0 0;
+  }
+  .robot-view {
+    aspect-ratio: auto;
+    flex: 1;
+  }
+  .robot-nav {
+    margin: 0 auto;
+    flex: none;
+  }
+  .spin-hint {
+    width: clamp(90px, 25%, 115px);
+    right: 4%;
+    top: 2%;
+  }
+  .robot-actions {
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .robot-actions button {
+    padding-inline: clamp(10px, 3.5vw, 17px);
+    gap: 6px;
+    font-size: 14px;
+  }
+}
+@media (width <= 360px) {
+  .hero-actions a {
+    padding-inline: 13px;
+  }
+}
+@media (width < 48rem) and (height < 820px) {
+  .hero-location {
+    display: none;
+  }
+  .hero-layout {
+    padding-top: 14px;
+  }
+  .robot-stage {
+    margin-top: 8px;
+  }
+}
+@media (width < 48rem) and (height < 750px) {
+  .hero h1 {
+    font-size: min(11.4vw, 3.75rem);
+    line-height: 1.1;
+  }
+  .hero h1 br {
+    display: none;
+  }
+  .hero-intro {
+    margin-top: 12px;
+  }
+  .hero-actions {
+    margin-top: 15px;
+  }
+  .robot-stage {
+    min-height: 200px;
+  }
+}
+@media (width < 48rem) and (height < 615px) {
+  .hero-layout {
+    padding-top: 8px;
+  }
+  .hero-intro {
+    margin-top: 10px;
+    line-height: 1.35;
+  }
+  .robot-stage {
+    margin-top: 0;
+  }
+  .spin-hint {
+    right: 1%;
+    top: 0;
+  }
+}
+@media (orientation: landscape) and (height < 30rem) and (width >= 34rem) and (width < 64rem) {
+  .hero-layout {
+    display: grid;
+    grid-template-columns: 50% 50%;
+    max-width: 58rem;
+    height: auto;
+    padding-block: 18px 32px;
+  }
+  .hero-location,
+  .hero-social {
+    display: none;
+  }
+  .hero h1 {
+    font-size: min(5.15vw, 46px);
+    line-height: 1.1;
+  }
+  .hero h1 br {
+    display: none;
+  }
+  .hero-intro {
+    font-size: 15px;
+    line-height: 1.42;
+    margin-top: 14px;
+  }
+  .hero-actions {
+    margin-top: 18px;
+    gap: 8px;
+  }
+  .hero-actions a {
+    height: 44px;
+    padding-inline: 13px;
+    font-size: 13px;
+  }
+  .hero-actions a:first-child {
+    gap: 5px;
+  }
+  .robot-stage {
+    display: block;
+    width: 100%;
+    margin: 0;
+    min-height: 0;
+  }
+  .robot-view {
+    height: clamp(170px, 100svh - 10.5rem, 310px);
+  }
+  .robot-nav {
+    margin-top: 0;
+  }
+  .robot-actions {
+    box-shadow: none;
+    border: none;
+    background: transparent;
+  }
+  .robot-actions button {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+}
+@media (orientation: landscape) and (height < 30rem) and (34rem <= width < 40rem) {
+  .hero-layout {
+    padding-block: 6px 16px;
+  }
+  .hero-actions a {
+    padding-inline: 10px;
+  }
+  .robot-standard .robot-actions button:not(.expand-action) svg {
+    display: none;
+  }
+  .robot-standard .robot-actions button:not(.expand-action) {
+    min-width: 52px;
+  }
+}

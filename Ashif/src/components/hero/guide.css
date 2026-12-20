@@ -1,0 +1,482 @@
+.robot-lab[data-guiding] {
+  grid-template-columns: clamp(350px, 31vw, 440px) minmax(0, 1fr);
+}
+.lab-guide {
+  --pad: clamp(18px, 1.9vw, 32px);
+  grid-area: 2 / 1;
+  width: auto;
+  align-self: center;
+  position: relative;
+  margin-left: max(var(--lab-x), env(safe-area-inset-left));
+  padding: 0 var(--pad) var(--pad);
+  border: 1px solid var(--stroke);
+  border-radius: 28px;
+  background: #0c121bd9;
+  color: #f3f7ff;
+  box-shadow:
+    inset 0 1px 1px #ffffff0a,
+    0 14px 40px -16px #02061155;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.lab-guide button,
+.guide-footer a,
+.guide-head,
+.guide-footer,
+.guide-flow,
+.guide-results {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lab-guide button,
+.guide-footer a {
+  min-height: 44px;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 570;
+  border-radius: 24px;
+  transition:
+    background-color 0.16s,
+    scale 0.16s;
+}
+.lab-guide button:not(:disabled):active {
+  scale: 0.96;
+}
+.guide-head {
+  padding-block: 10px 6px;
+  color: var(--highlight);
+  font-weight: 540;
+  font-size: 14px;
+}
+.lab-marker[data-edge='left'] span {
+  transform: translateX(-15%);
+}
+.lab-marker[data-edge='right'] span {
+  transform: translateX(-85%);
+}
+.lab-marker[data-below] span {
+  top: var(--pin);
+  bottom: auto;
+}
+.lab-marker[data-below]::before {
+  top: 6px;
+  bottom: auto;
+}
+.lab-marker[data-below]::after {
+  top: 5px;
+  bottom: auto;
+}
+.lab-marker[data-detect] {
+  --pin: calc(var(--box-h, 34px) / 2 + 2px);
+}
+.lab-marker[data-detect]::before,
+.lab-marker[data-detect]::after {
+  display: none;
+}
+.lab-marker[data-detect] i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: var(--box-w, 42px);
+  height: var(--box-h, 34px);
+  border: 2px solid #d6f9ff;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 1px #05244c88,
+    0 0 0 1px #05244c88;
+}
+.guide-count {
+  font: 12px var(--font-mono);
+  color: #b9c4d3;
+  margin-left: auto;
+}
+.guide-head button {
+  width: 44px;
+  margin-right: -12px;
+  color: #dce7f7;
+}
+.guide-head button:hover,
+.guide-footer button:first-child:hover {
+  background: var(--haze);
+}
+.guide-progress {
+  display: flex;
+  gap: 5px;
+}
+.guide-progress i {
+  flex: 1;
+  height: 3px;
+  border-radius: 8px;
+  background: #ffffff26;
+}
+.guide-progress i[data-lit='true'] {
+  background: var(--highlight);
+}
+.guide-copy {
+  padding-block: 25px;
+}
+.guide-title {
+  font-size: clamp(23px, 2.1vw, 29px);
+  line-height: 1.14;
+  letter-spacing: -0.038em;
+  font-weight: 615;
+  outline: none;
+  text-wrap: balance;
+}
+.guide-copy p {
+  font-size: clamp(15px, 1.12vw, 17px);
+  letter-spacing: -0.01em;
+  line-height: 1.55;
+  text-wrap: pretty;
+  margin-top: 12px;
+  color: #d3dce9;
+}
+.guide-visual {
+  margin-top: 22px;
+  min-height: 84px;
+  display: grid;
+  align-items: center;
+  color: var(--highlight);
+}
+.guide-labels {
+  width: 100%;
+  height: 88px;
+}
+.guide-results,
+.guide-flow {
+  justify-content: space-between;
+  text-align: center;
+}
+.guide-results div {
+  display: flex;
+  flex-direction: column-reverse;
+  flex: 1;
+  gap: 2px;
+}
+.guide-results div + div {
+  border-left: 1px solid var(--stroke);
+}
+.guide-results dt,
+.guide-flow li {
+  font-size: 12px;
+  font-weight: 520;
+  color: #d3deef;
+}
+.guide-results dd {
+  font-size: clamp(20px, 1.65vw, 25px);
+  font-weight: 610;
+  letter-spacing: -0.03em;
+}
+.guide-flow {
+  gap: 0;
+}
+.guide-flow li {
+  flex: 1;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.guide-flow svg {
+  color: var(--highlight);
+}
+.guide-flow li + li::before {
+  content: '';
+  position: absolute;
+  left: -26%;
+  width: 52%;
+  height: 1px;
+  top: 11px;
+  background: #ffffff40;
+}
+.guide-flow li + li::after {
+  position: absolute;
+  content: '';
+  left: 21%;
+  top: 9px;
+  width: 5px;
+  height: 5px;
+  background: var(--highlight);
+  border-radius: 50%;
+}
+.guide-motion li i {
+  height: 10px;
+  width: 10px;
+  border-radius: 50%;
+  background: #404c64;
+}
+.guide-motion li[data-lit='true'] i {
+  background: var(--highlight);
+}
+.guide-motion li[aria-current] i {
+  box-shadow: 0 0 0 5px #bdf5ff33;
+}
+.guide-motion li + li::before {
+  top: 5px;
+}
+.guide-motion li + li::after {
+  display: none;
+}
+.guide-motion button {
+  color: var(--highlight);
+  padding: 0 10px;
+  margin: 4px auto -8px;
+}
+.guide-motion button:disabled {
+  font-size: 13px;
+  font-weight: 460;
+  color: #c1cada;
+  cursor: default;
+}
+.guide-footer {
+  gap: 12px;
+}
+.guide-footer button:first-child {
+  width: 44px;
+  border: 1px solid var(--stroke);
+}
+.guide-footer button:disabled {
+  opacity: 0.33;
+  cursor: default;
+}
+.guide-footer a {
+  font-size: 14px;
+  gap: 4px;
+  padding-inline: 5px;
+  color: var(--highlight);
+}
+.guide-footer a:hover,
+.guide-motion button:enabled:hover {
+  text-decoration: underline;
+}
+.guide-next {
+  background: var(--highlight);
+  color: #122032;
+  padding: 0 19px;
+  margin-left: auto;
+}
+.guide-next:hover {
+  background: white;
+}
+
+.lab-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+  --pin: clamp(24px, 8cqh, 66px);
+}
+.lab-marker span {
+  position: absolute;
+  bottom: var(--pin);
+  left: 0;
+  transform: translateX(-50%);
+  background: #091320eb;
+  color: white;
+  padding: 4px 9px;
+  border: 1px solid #ffffff66;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 550;
+  box-shadow: 0 2px 6px #0d152e33;
+}
+.lab-marker::before {
+  content: '';
+  position: absolute;
+  height: calc(var(--pin) - 6px);
+  bottom: 6px;
+  width: 1px;
+  background: #eff9ff;
+  box-shadow: 0 0 2px #030a13;
+}
+.lab-marker::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #14233e80;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lab-guide,
+  .guide-copy {
+    animation: lab-arrive 0.35s var(--ease-out-expo) both;
+  }
+  .guide-flow li + li::after {
+    animation: packet 1.6s linear infinite;
+  }
+  .guide-flow li:last-child::after {
+    animation-delay: 0.8s;
+  }
+  @keyframes packet {
+    0% {
+      translate: 0;
+      left: -26%;
+      opacity: 0;
+    }
+    10%,
+    40% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      left: 21%;
+      opacity: 0;
+    }
+  }
+}
+@media (width < 51rem) and (height >= 481px), (width < 34rem) {
+  .robot-lab[data-guiding] {
+    grid-template-columns: 1fr;
+  }
+  .robot-lab[data-guiding] .robot-view {
+    overflow: hidden;
+  }
+  .lab-guide {
+    --pad: 18px;
+    grid-area: 3 / 1;
+    max-height: 49dvh;
+    width: min(100% - 24px, 480px);
+    justify-self: center;
+    margin: 0;
+    border-radius: 22px;
+    padding-bottom: 13px;
+  }
+  .guide-copy {
+    padding: 15px 0 14px;
+  }
+  .guide-copy p {
+    font-size: 14px;
+    margin-top: 7px;
+    line-height: 1.45;
+  }
+  .guide-title {
+    font-size: 21px;
+  }
+  .guide-head {
+    padding-block: 1px;
+  }
+  .guide-visual {
+    margin-top: 12px;
+    min-height: 58px;
+  }
+  .guide-labels {
+    height: 58px;
+  }
+  .guide-motion button {
+    margin-block: 0 -8px;
+  }
+}
+@media (height < 780px) and (width < 51rem), (height < 551px) {
+  .guide-visual:not(:has(.guide-motion, .guide-results)) {
+    display: none;
+  }
+  .guide-visual {
+    min-height: 0;
+    margin: 10px 0 0;
+  }
+  .guide-motion .guide-flow {
+    display: none;
+  }
+  .guide-motion button {
+    min-height: 44px;
+    margin: -6px auto -9px;
+  }
+  .guide-copy p {
+    font-size: 13px;
+  }
+  .guide-copy {
+    padding-block: 10px;
+  }
+  .guide-footer {
+    gap: 6px;
+  }
+  .guide-footer .guide-next {
+    padding-inline: 14px;
+  }
+}
+@media (height <= 480px) and (width >= 34rem) {
+  .robot-lab[data-guiding] {
+    grid-template-columns: min(43vw, 340px) 1fr;
+  }
+  .lab-guide {
+    --pad: 15px;
+    border-radius: 18px;
+    margin-top: 6px;
+    padding-bottom: 10px;
+  }
+  .guide-head {
+    padding-block: 0;
+  }
+  .guide-title {
+    font-size: 19px;
+  }
+  .guide-copy p {
+    line-height: 1.35;
+    margin-top: 6px;
+  }
+  .guide-results dd {
+    font-size: 16px;
+  }
+  .guide-results dt {
+    font-size: 11px;
+  }
+  .guide-footer a,
+  .guide-footer button {
+    font-size: 13px;
+  }
+}
+
+@media (width < 51rem) and (481px <= height < 740px) {
+  .robot-lab[data-guiding] {
+    --lab-y: 10px;
+  }
+  .robot-lab[data-guiding] .lab-title {
+    display: none;
+  }
+  .robot-lab[data-guiding] .lab-rooms {
+    grid-area: 1 / 1;
+    width: min(100% - 6px, 275px);
+    margin-right: auto;
+    padding: 2px;
+  }
+  .robot-lab[data-guiding] .lab-rooms svg {
+    display: none;
+  }
+  .robot-lab[data-guiding] .lab-rooms button {
+    font-size: 13px;
+  }
+  .guide-title {
+    font-size: 20px;
+  }
+}
+@media (height <= 350px) and (width >= 34rem) {
+  .robot-lab[data-guiding] {
+    grid-template-columns: min(48vw, 340px) 1fr;
+  }
+  .lab-guide {
+    --pad: 11px;
+    margin-left: max(9px, env(safe-area-inset-left));
+    padding-bottom: 6px;
+  }
+  .guide-copy {
+    padding: 5px 0;
+  }
+  .guide-copy p {
+    line-height: 1.3;
+  }
+  .guide-visual {
+    margin-top: 3px;
+  }
+  .guide-head {
+    font-size: 13px;
+  }
+}

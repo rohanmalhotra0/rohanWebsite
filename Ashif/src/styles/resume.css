@@ -1,548 +1,340 @@
-/* Résumé view (#/resume).
-   The chrome around the sheet follows the site theme; the sheet is always
-   white. It is set in CSS px on an 816px (8.5in) page with the same margins
-   as print, so on a desktop screen it matches the printed pages line for
-   line. */
-
-/* Toolbar and sheet share one frame, so their edges line up. On wide
-   screens the sheet is shown at 120%, like a PDF viewer. `zoom` (unlike a
-   transform) reflows and re-rasterizes, so lines break exactly as in print. */
+/* The document and toolbar share a readable page width. Use the same
+   physical units for desktop preview and print to keep line breaks stable. */
 .rv {
   --rv-zoom: 1;
 }
 
-@supports (zoom: 1) {
-  @media screen and (min-width: 1200px) {
-    .rv {
-      --rv-zoom: 1.2;
-    }
+@media screen and (width >= 1140px) {
+  .rv {
+    --rv-zoom: 1.2;
   }
 }
 
 .rv-frame {
-  --rv-gutter: 16px;
+  --margin: clamp(0px, 3vw, 24px);
   width: 100%;
-  max-width: calc(816px * var(--rv-zoom) + 2 * var(--rv-gutter));
+  max-width: calc(8.5in * var(--rv-zoom) + 2 * var(--margin));
   margin-inline: auto;
-  padding-inline: max(var(--rv-gutter), env(safe-area-inset-left))
-    max(var(--rv-gutter), env(safe-area-inset-right));
+  padding-inline: max(var(--margin), env(safe-area-inset-left))
+    max(var(--margin), env(safe-area-inset-right));
 }
-
-@media (min-width: 640px) {
-  .rv-frame {
-    --rv-gutter: 24px;
-  }
-}
-
-/* ---------- The sheet ---------- */
 
 .rv-paper {
-  --paper-ink: #141414;
-  --paper-text: #2b2b27;
-  --paper-meta: #66665f;
-  --paper-rule: #e3e2dc;
-  --paper-link: #cfcec7;
-  --paper-accent: #ff5b14;
-  --paper-label: 84px;
-  --paper-gap: 14px;
-
+  box-sizing: border-box;
   width: 100%;
-  max-width: 816px;
-  margin-inline: auto;
-  padding: 48px;
+  max-width: 8.5in;
+  margin: auto;
+  padding: 0.4in 0.5in 0.3in;
   zoom: var(--rv-zoom);
-  border-radius: 2px;
-  background: #fff;
-  color: var(--paper-text);
+  background: white;
+  color: #101010;
   color-scheme: light;
-  font-family: var(--font-sans, "Mona Sans Variable", system-ui, sans-serif);
-  font-size: 11px;
-  line-height: 1.4;
+  font-family: 'Times New Roman', Times, 'Liberation Serif', serif;
+  font-size: 10.5pt;
   font-kerning: normal;
+  font-variant-ligatures: none;
+  letter-spacing: normal;
+  line-height: 1.16;
   text-rendering: optimizeLegibility;
   box-shadow:
-    0 0 0 1px rgb(20 20 20 / 0.06),
-    0 1px 2px rgb(20 20 20 / 0.04),
-    0 18px 48px -20px rgb(20 20 20 / 0.18);
-  animation: rv-enter 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    0 0 0 1px #17223d0a,
+    0 2px 5px #17223d08,
+    0 18px 55px -30px #17223d4d;
 }
 
-/* On screen the sheet keeps Letter proportions, so it reads as the page the
-   PDF is printed from. (A minimum: content can still make it taller.) */
-@media screen and (min-width: 640px) {
+@media screen and (width >= 870px) {
   .rv-paper {
-    aspect-ratio: 8.5 / 11;
+    min-height: 11in;
   }
 }
 
-[data-theme="dark"] .rv-paper {
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.04),
-    0 28px 72px -28px rgb(0 0 0 / 0.9);
-}
-
-@keyframes rv-enter {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
-.rv-paper :focus-visible {
-  outline-color: #b83a0a;
-  outline-offset: 2px;
-}
-
-/* Links read as text; a faint underline marks them on screen. */
-.rv-link {
+.rv-paper a {
   color: inherit;
-  text-decoration-line: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-  text-decoration-color: var(--paper-link);
-  transition: text-decoration-color 150ms ease;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  text-decoration-thickness: 0.5pt;
+  text-decoration-color: #666;
 }
 
-@media (hover: hover) {
-  .rv-link:hover {
-    text-decoration-color: var(--paper-accent);
-  }
+.rv-paper a:hover,
+.rv-paper a:focus-visible {
+  color: #174bce;
+  outline-color: #174bce;
 }
-
-/* ---------- Header ----------
-   Two baseline rows: the name shares a baseline with the first contact line,
-   the headline with the second. */
 
 .rv-head {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: space-between;
-  align-items: baseline;
-  column-gap: 24px;
-  row-gap: 6px;
-  padding-bottom: 13px;
-  border-bottom: 1px solid var(--paper-ink);
+  text-align: center;
 }
 
-/* The one orange detail: a short tab on the head rule. A border, not a
-   background, so it prints without "background graphics". */
-.rv-head::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 24px;
-  border-top: 3px solid var(--paper-accent);
-}
-
-.rv-name {
-  grid-area: 1 / 1;
-  color: var(--paper-ink);
-  font-size: 34px;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-.rv-headline {
-  grid-area: 2 / 1;
-  color: var(--paper-text);
-  font-size: 12.5px;
-  line-height: 17px;
+.rv-head h1 {
+  font-size: 25pt;
+  font-weight: bold;
+  line-height: 1.05;
+  letter-spacing: 0.005em;
 }
 
 .rv-contact {
-  grid-column: 2;
-  justify-self: end;
-  font-size: 11px;
-  line-height: 16px;
-  text-align: right;
+  margin-top: 2pt;
+  font-size: 9.75pt;
+  line-height: 1.2;
 }
 
-/* ---------- Sections: a hanging title column and a body column ---------- */
+.rv-contact > span {
+  display: inline-block;
+  white-space: nowrap;
+}
+.rv-short {
+  display: none;
+}
+.rv-pipe {
+  margin-inline: 0.2em;
+}
 
-/* The rule is the section's border and the space under it is the inner
-   grid's margin. Padding there would be a legal page-break point, stranding
-   a rule at the foot of one page with its section on the next. */
 .rv-section {
-  margin-top: 11px;
-  border-top: 1px solid var(--paper-rule);
+  margin-top: 7pt;
+}
+.rv-section h2 {
+  padding-bottom: 1pt;
+  border-bottom: 0.75pt solid currentColor;
+  margin-bottom: 3pt;
+  font-size: 11.5pt;
+  font-weight: normal;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
-.rv-head + .rv-section {
-  margin-top: 2px;
-  border-top: 0;
+.rv-entry {
+  margin-inline: 0.7em;
 }
-
-.rv-section-grid {
-  display: grid;
-  grid-template-columns: var(--paper-label) minmax(0, 1fr);
-  column-gap: var(--paper-gap);
-  align-items: baseline;
-  margin-top: 9px;
+.rv-entry + .rv-entry {
+  margin-top: 3.5pt;
 }
-
-.rv-section-title {
-  color: var(--paper-ink);
-  font-size: 12.5px;
-  line-height: 16px;
-  letter-spacing: -0.005em;
+.rv-role + .rv-role {
+  margin-top: 2.5pt;
 }
-
-.rv-section-body > * + * {
-  margin-top: 7px;
-}
-
-/* ---------- Entries ---------- */
-
 .rv-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  column-gap: 16px;
+  column-gap: 0.75em;
 }
-
-/* Dates and places. Mona Sans' tabular figures are monospace-style (slashed
-   zero, serifed one), so dates keep its default lining figures. Each date
-   sits alone at the right edge, so they still line up. */
 .rv-meta {
-  flex: none;
-  margin-left: auto;
-  color: var(--paper-meta);
-  font-size: 10.5px;
   white-space: nowrap;
 }
-
-.rv-heading {
-  color: var(--paper-ink);
-  font-size: 12px;
-  line-height: 16px;
+.rv-sub {
+  font-style: italic;
 }
-
-.rv-strong {
-  color: var(--paper-ink);
-  font-weight: 650;
+.rv-paper h3 {
+  font-weight: bold;
 }
-
-.rv-inline {
+.rv-paper strong {
+  font-weight: bold;
+}
+.rv-school-details {
+  margin-top: 1pt;
+}
+.rv-school-details > span::before,
+.rv-stack::before {
+  content: ' | ';
+  margin-inline: 0.25em;
+  font-style: normal;
+}
+.rv-stack {
+  font-style: italic;
+  font-weight: normal;
+}
+.rv-paper ul {
+  list-style: disc;
+  padding-left: 1.45em;
+  margin-top: 1pt;
+}
+.rv-paper li {
+  padding-left: 0.1em;
+}
+.rv-paper li::marker {
+  font-size: 0.86em;
+}
+.rv-paper li + li {
+  margin-top: 0.5pt;
+}
+.rv-paper dt,
+.rv-paper dd {
   display: inline;
 }
-
-.rv-note,
-.rv-sep {
-  color: var(--paper-meta);
-  font-weight: 400;
+.rv-paper dt {
+  font-weight: bold;
+}
+.rv-paper dt::after {
+  content: ' | ';
+  font-weight: normal;
 }
 
-/* A dot and the fact after it never split across lines. */
-.rv-tail {
-  white-space: nowrap;
-}
-
-.rv-small {
-  font-size: 10.5px;
-}
-
-/* The degree line under the school. */
-.rv-sub {
-  color: var(--paper-ink);
-  font-weight: 480;
-}
-
-.rv-sub .rv-sep {
-  font-weight: 400;
-}
-
-.rv-text {
-  text-wrap: pretty;
-}
-
-.rv-key {
-  color: var(--paper-ink);
-  font-weight: 520;
-}
-
-/* Paper citations: authors, venue and record link under the title. */
-.rv-byline {
-  color: var(--paper-meta);
-  font-size: 10.5px;
-}
-
-.rv-me {
-  color: var(--paper-ink);
-}
-
-/* Bullets hang in the gutter so the text lines up with the heading. */
-.rv-bullets {
-  margin-top: 2px;
-}
-
-.rv-bullets li {
-  position: relative;
-  text-wrap: pretty;
-}
-
-.rv-bullets li + li {
-  margin-top: 1px;
-}
-
-/* A real en dash (not a 1px border) so every bullet rasterizes identically;
-   a border at a fractional offset blurs across two pixel rows on some lines. */
-.rv-bullets li::before {
-  content: "\2013";
-  position: absolute;
-  top: 0;
-  left: -12px;
-  color: var(--paper-meta);
-}
-
-/* Skills: label and list. */
-.rv-facts > div {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  column-gap: 12px;
-}
-
-.rv-facts > div + div {
-  margin-top: 3px;
-}
-
-.rv-facts dt {
-  color: var(--paper-ink);
-  font-weight: 520;
-}
-
-/* ---------- Narrower screens ----------
-   Screen only: some browsers match width queries against the printed page
-   box (about 720px), which would restyle the printed sheet. */
-
-@media screen and (max-width: 879px) {
+@media screen and (width < 870px) {
   .rv-paper {
-    padding: 40px 36px 44px;
-  }
-
-  /* Too narrow for the name and a contact line side by side: stack. */
-  .rv-head {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 0;
-  }
-
-  .rv-name,
-  .rv-headline,
-  .rv-contact {
-    grid-area: auto;
-  }
-
-  .rv-headline {
-    margin-top: 8px;
-  }
-
-  .rv-contact {
-    justify-self: start;
-    text-align: left;
-  }
-
-  .rv-headline + .rv-contact {
-    margin-top: 10px;
-  }
-}
-
-@media screen and (max-width: 639px) {
-  .rv-paper {
-    padding: 28px 20px 32px;
-    font-size: 14px;
-    line-height: 1.55;
-  }
-
-  .rv-head {
-    padding-bottom: 18px;
-  }
-
-  .rv-name {
-    font-size: 28px;
-    line-height: 1.05;
-  }
-
-  .rv-headline {
+    padding: 2rem;
     font-size: 15px;
-    line-height: 1.45;
+    line-height: 1.35;
   }
-
-  /* One item per line, each tall enough to tap. */
   .rv-contact {
-    display: flex;
-    flex-direction: column;
-    justify-self: stretch;
     font-size: 14px;
-    line-height: 20px;
   }
-
-  .rv-contact-item {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-  }
-
-  .rv-contact .rv-sep {
-    display: none;
-  }
-
   .rv-section {
-    margin-top: 24px;
+    margin-top: 1.25rem;
   }
-
-  .rv-section-grid {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 12px;
-    margin-top: 20px;
+  .rv-section h2 {
+    margin-bottom: 0.65rem;
+    font-size: 17px;
   }
-
-  .rv-head + .rv-section {
-    margin-top: 8px;
+  .rv-entry + .rv-entry,
+  .rv-role + .rv-role {
+    margin-top: 0.9rem;
   }
-
-  .rv-section-title {
-    font-size: 18px;
-    line-height: 1.2;
-  }
-
-  .rv-section-body > * + * {
-    margin-top: 20px;
-  }
-
-  .rv-heading {
-    font-size: 15px;
-    line-height: 1.45;
-  }
-
-  .rv-college {
-    display: block;
-  }
-
-  .rv-college-comma {
-    display: none;
-  }
-
-  .rv-row {
-    row-gap: 2px;
-  }
-
-  .rv-meta {
-    flex-basis: 100%;
-    margin-left: 0;
-    font-size: 13px;
-    white-space: normal;
-  }
-
-  .rv-tail {
-    display: block;
-    white-space: normal;
-  }
-
-  .rv-tail > .rv-sep {
-    display: none;
-  }
-
-  .rv-small,
-  .rv-byline {
-    font-size: 13px;
-  }
-
-  .rv-bullets {
-    margin-top: 6px;
-  }
-
-  .rv-bullets li {
-    padding-left: 16px;
-  }
-
-  .rv-bullets li + li {
-    margin-top: 6px;
-  }
-
-  .rv-bullets li::before {
-    left: 1px;
-  }
-
-  .rv-facts > div {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .rv-facts > div + div {
-    margin-top: 10px;
+  .rv-paper li + li {
+    margin-top: 0.2rem;
   }
 }
 
-/* ---------- Print: US Letter ----------
-   A named page keeps these rules off the portfolio if it is printed after a
-   visit to the résumé (the stylesheet stays loaded). */
+@media screen and (width < 640px) {
+  .rv-main {
+    padding: 0 0 max(2rem, env(safe-area-inset-bottom));
+    background: white;
+  }
+  .rv-toolbar .rv-frame {
+    --margin: 1.25rem;
+  }
+  .rv-paper {
+    padding: 1.6rem max(1.25rem, env(safe-area-inset-right)) 1.25rem
+      max(1.25rem, env(safe-area-inset-left));
+    font-size: 16px;
+    line-height: 1.4;
+    box-shadow: none;
+  }
+  .rv-head h1 {
+    font-size: 2rem;
+  }
+  .rv-contact {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    margin-top: 0.65rem;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .rv-contact > span {
+    align-self: center;
+  }
+  .rv-contact a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    color: #174bce;
+  }
+  .rv-contact .rv-full,
+  .rv-contact .rv-pipe {
+    display: none;
+  }
+  .rv-contact .rv-short {
+    display: inline;
+  }
+  .rv-section {
+    margin-top: 1.6rem;
+  }
+  .rv-section h2 {
+    font-size: 1.05rem;
+  }
+  .rv-entry {
+    margin: 0;
+  }
+  .rv-entry + .rv-entry {
+    margin-top: 1.35rem;
+  }
+  .rv-row {
+    display: block;
+  }
+  .rv-meta {
+    font-size: 0.875rem;
+    color: #52545b;
+  }
+  .rv-paper h3 {
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+  .rv-role,
+  .rv-sub {
+    margin-top: 0.35rem;
+  }
+  .rv-row.rv-sub .rv-meta {
+    font-style: normal;
+  }
+  .rv-school-details {
+    margin-top: 0.45rem;
+  }
+  .rv-school-details > span,
+  .rv-stack {
+    display: block;
+  }
+  .rv-stack {
+    margin-top: 0.25rem;
+    font-size: 1rem;
+  }
+  .rv-school-details > span::before,
+  .rv-stack::before,
+  .rv-paper dt::after {
+    content: none;
+  }
+  .rv-paper ul {
+    margin-top: 0.4rem;
+    padding-left: 1.1em;
+  }
+  .rv-paper li + li {
+    margin-top: 0.35rem;
+  }
+  .rv-paper dt {
+    display: block;
+  }
+  .rv-paper dd {
+    font-size: 0.975rem;
+  }
+  .rv-paper dl div + div {
+    margin-top: 0.55rem;
+  }
+}
 
+/* Scoped page settings leave printing the rest of the site unaffected. */
 @page resume {
   size: letter;
-  margin: 48px;
-
-  /* Margin boxes of our own take precedence over the browser's date, title,
-     URL and page-number lines, which a résumé doesn't want. Empty ones keep
-     both margins clean. */
-  @top-right {
-    content: "";
-  }
-
-  @bottom-right {
-    content: "";
-  }
+  margin: 0;
 }
 
 @media print {
   html:has(.rv),
   html:has(.rv) body {
-    background: #fff !important;
+    background: white !important;
   }
-
   .rv {
     page: resume;
     min-height: 0 !important;
-    background: #fff !important;
+    background: white !important;
   }
-
   .rv-toolbar,
   .rv-skip {
     display: none !important;
   }
-
   .rv-main {
-    max-width: none !important;
-    padding: 0 !important;
-  }
-
-  .rv-paper {
     max-width: none;
     padding: 0;
+  }
+  .rv-paper {
     zoom: 1;
-    aspect-ratio: auto;
-    border-radius: 0;
-    box-shadow: none !important;
-    animation: none !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    box-shadow: none;
   }
-
-  .rv-link {
-    color: inherit !important;
-    text-decoration: none !important;
-  }
-
-  .rv-entry,
-  .rv-facts > div,
-  .rv-bullets li {
+  .rv-entry {
     break-inside: avoid;
   }
-
-  /* Keep a heading line with what follows it. (The section title needs no
-     rule: it shares a grid row with the first line of its section, and an
-     "avoid" on it would spread to the whole section.) */
-  .rv-row {
+  .rv-section h2 {
     break-after: avoid;
+  }
+  .rv-paper a {
+    color: inherit;
   }
 }

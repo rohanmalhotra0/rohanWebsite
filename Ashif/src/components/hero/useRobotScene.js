@@ -84,7 +84,7 @@ function whenSettled(img, signal) {
  *
  * `mode` is 'auto' (run unless the user prefers reduced motion), 'paused'
  * (software rendering, or frames too slow) or 'forced' (the user pressed
- * "Run demo").
+ * "Play with the robot").
  */
 export default function useRobotScene({ reducedMotion }) {
   const hostRef = useRef(null);
@@ -95,12 +95,15 @@ export default function useRobotScene({ reducedMotion }) {
   const controlsRef = useRef(null);
   const handleRef = useRef(null);
   const sceneRef = useRef(null);
+  const markerRef = useRef(null);
   const [webgl, setWebgl] = useState(null);
   const [mode, setMode] = useState('auto');
   const [generation, setGeneration] = useState(0);
   const [live, setLive] = useState(false);
   const [message, setMessage] = useState('');
   const [touched, setTouched] = useState(false);
+  const [phase, setPhase] = useState('idle');
+  const [status, setStatus] = useState('idle');
   // Only read inside the effect, so the server value never reaches the markup.
   const [mobile] = useState(
     () =>
@@ -109,20 +112,33 @@ export default function useRobotScene({ reducedMotion }) {
   );
 
   useEffect(() => {
-    // Probe when the page is idle, not inside the first render's effects.
+    // A deep link can land several screens below the robot. Wait until
+    // the canvas approaches the viewport before probing or downloading 3D.
+    const host = hostRef.current;
+    if (!host) return;
+    let idle;
+    let timer;
     const run = () => {
       const gl = probeWebGL();
       setWebgl(gl !== 'none');
-      // Without a GPU the scene would block the main thread for seconds:
-      // keep the poster and let the visitor opt in.
-      if (gl === 'software') setMode('paused');
+      if (gl === 'software' || navigator.connection?.saveData) setMode('paused');
     };
-    if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(run, { timeout: 1500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = setTimeout(run, 200);
-    return () => clearTimeout(id);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        if ('requestIdleCallback' in window)
+          idle = window.requestIdleCallback(run, { timeout: 900 });
+        else timer = window.setTimeout(run, 90);
+      },
+      { rootMargin: '80px' }
+    );
+    observer.observe(host);
+    return () => {
+      observer.disconnect();
+      if (idle) window.cancelIdleCallback(idle);
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const active = webgl === true && (mode === 'forced' || (mode === 'auto' && !reducedMotion));
@@ -134,12 +150,20 @@ export default function useRobotScene({ reducedMotion }) {
     let retry = 0;
 
     whenSettled(posterRef.current, controller.signal)
-      .then(() => import('./scene/createRobotScene.js'))
-      .then(({ createRobotScene }) => {
-        if (controller.signal.aborted || !hostRef.current) return;
+      .then(() => (controller.signal.aborted ? null : import('./scene/createRobotScene.js')))
+      .then((module) => {
+        if (!module || controller.signal.aborted || !hostRef.current) return;
+        const { createRobotScene } = module;
         scene = createRobotScene({
           host: hostRef.current,
-          overlay: { frame: frameRef, box: boxRef, hud: hudRef, controls: controlsRef, handle: handleRef },
+          overlay: {
+            frame: frameRef,
+            box: boxRef,
+            hud: hudRef,
+            controls: controlsRef,
+            handle: handleRef,
+            marker: markerRef,
+          },
           palette: readPalette(),
           mobile,
           forced: mode === 'forced',
@@ -151,13 +175,16 @@ export default function useRobotScene({ reducedMotion }) {
           },
           onSlow: () => setMode('paused'),
           onAnnounce: setMessage,
+          onStatus: setStatus,
+          onPhase: setPhase,
           onInteract: () => setTouched(true),
         });
         if (!scene) setWebgl(false);
         sceneRef.current = scene;
+        return scene?.ready;
       })
       .catch(() => {
-        // Chunk failed to load: the poster stays, which is a fine fallback.
+        if (!controller.signal.aborted) setWebgl(false);
       });
 
     return () => {
@@ -166,9 +193,14 @@ export default function useRobotScene({ reducedMotion }) {
       scene?.dispose();
       sceneRef.current = null;
       setLive(false);
+      setStatus('idle');
+      setPhase('idle');
     };
   }, [active, mode, mobile, generation]);
 
+  const setImmersive = useCallback((value) => sceneRef.current?.setImmersive(value), []);
+  const setEnvironment = useCallback(async (room) => sceneRef.current?.setEnvironment(room), []);
+  const setGuide = useCallback((step) => sceneRef.current?.setGuide(step), []);
   const throwToy = useCallback(() => sceneRef.current?.throwRandom(), []);
   const runDemo = useCallback(() => setMode('forced'), []);
 
@@ -182,7 +214,19 @@ export default function useRobotScene({ reducedMotion }) {
     handleRef,
     live,
     message,
+    status,
     touched,
+    markerRef,
+    phase,
+    setImmersive,
+    setEnvironment,
+    setGuide,
+    resetView: () => sceneRef.current?.resetView(),
+    setCloseUp: (value) => sceneRef.current?.setCloseUp(value),
+    scan: () => sceneRef.current?.scan(),
+    wave: () => sceneRef.current?.wave(),
+    dance: () => sceneRef.current?.dance(),
+    unavailable: webgl === false,
     throwToy,
     // Offer a manual start when the demo isn't running on its own.
     canRun: webgl === true && !active,

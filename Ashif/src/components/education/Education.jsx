@@ -1,162 +1,94 @@
-import Reveal from '@/components/primitives/Reveal';
+import { Plus } from 'lucide-react';
 import { Container, Section, SectionHeader } from '@/components/primitives/Section';
 import { education, skillGroups } from '@/data/portfolioData';
-import { cn } from '@/lib/utils';
 
-// Labels and list items share one line height so baselines line up across columns.
-const LABEL = 'text-[15px] leading-7 text-subtle';
-const LIST = 'text-[15px] leading-7 text-fg';
+function Disclosure({ title, children }) {
+  return (
+    <details className="group border-b border-line">
+      <summary className="flex min-h-14 list-none items-center justify-between gap-4 text-base font-medium transition-colors hover:text-accent-strong [&::-webkit-details-marker]:hidden">
+        {title}
+        <Plus
+          aria-hidden="true"
+          className="size-5 text-muted transition-transform duration-200 group-open:rotate-45"
+        />
+      </summary>
+      <div className="pb-5 text-[15px] leading-6">{children}</div>
+    </details>
+  );
+}
 
 export default function Education() {
-  const {
-    school,
-    college,
-    degree,
-    minor,
-    gpa,
-    gpaScale,
-    dates,
-    location,
-    logoUrl,
-    accelerated,
-    graduateCourse,
-    coursework,
-  } = education;
+  const { school, college, degree, minor, gpa, gpaScale, dates, location, logoUrl,
+    accelerated, graduateCourse, coursework } = education;
 
   return (
     <Section id="education">
       <Container>
         <SectionHeader title="Education" />
-
-        <div className="mt-12 border-t border-line sm:mt-16">
-          <Row
-            label={
-              <div className="flex items-center gap-4 lg:flex-col lg:items-start">
-                {/* Same paper tile as the Experience logos; NYU's mark is full-bleed, so it fills it. */}
-                <span className="relative isolate block size-10 shrink-0 overflow-hidden rounded-md bg-surface dark:bg-fg">
-                  <img
-                    src={logoUrl}
-                    alt=""
-                    width="100"
-                    height="100"
-                    loading="lazy"
-                    decoding="async"
-                    draggable={false}
-                    className="size-full object-cover"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-fg/10 ring-inset"
-                  />
-                </span>
-                <div>
-                  <h3 className="text-[15px] font-medium leading-6 text-fg">{school}</h3>
-                  <p className="text-balance text-[15px] leading-6 text-muted">{college}</p>
-                </div>
-              </div>
-            }
-          >
-            <p className="type-heading text-[1.75rem] leading-[1.1] text-fg sm:text-[2.25rem]">
+        <div className="mt-8 grid gap-6 sm:mt-10 md:grid-cols-[4fr_7fr] md:gap-10 lg:gap-16">
+          <div className="flex items-start gap-4">
+            <img
+              src={logoUrl}
+              alt=""
+              width="100"
+              height="100"
+              loading="lazy"
+              decoding="async"
+              className="size-12 shrink-0 rounded-xl object-cover lg:size-14"
+            />
+            <div>
+              <h3 className="text-xl leading-tight font-semibold tracking-tight">{school}</h3>
+              <p className="mt-1 max-w-[28ch] text-pretty text-[15px] leading-5 text-muted">{college}</p>
+              <p className="mt-3 flex flex-wrap gap-x-2 gap-y-0.5 text-sm text-muted">
+                <span>{location}</span>
+                <span className="hidden min-[380px]:max-md:inline lg:inline" aria-hidden="true">·</span>
+                <span className="basis-full min-[380px]:max-md:basis-auto lg:basis-auto">{dates}</span>
+              </p>
+            </div>
+          </div>
+          <div className="min-w-0">
+            <p className="text-balance text-[clamp(1.375rem,2.15vw,1.875rem)] leading-tight font-medium tracking-[-0.035em]">
               {degree}
             </p>
-            <p className="type-heading text-[1.75rem] leading-[1.1] text-muted sm:text-[2.25rem]">
+            <p className="mt-2 text-[15px] leading-6 text-muted">
               {minor}
+              {gpa && <span className="whitespace-nowrap"> · GPA {gpa}{gpaScale && ` / ${gpaScale}`}</span>}
             </p>
-            <MetaLine
-              className="mt-5"
-              items={[
-                dates,
-                location,
-                gpa ? `GPA ${gpa}${gpaScale ? ` / ${gpaScale}` : ''}` : null,
-              ].filter(Boolean)}
-            />
-          </Row>
+            {accelerated && <p className="text-[15px] leading-6 text-muted">{accelerated}</p>}
 
-          {accelerated ? (
-            <Row delay={0.05} label={<h4 className={LABEL}>Accelerated path</h4>}>
-              <p className="max-w-xl text-pretty text-base leading-7 text-fg">{accelerated}</p>
-            </Row>
-          ) : null}
-
-          {graduateCourse ? (
-            <Row delay={0.1} label={<h4 className={LABEL}>Graduate course</h4>}>
-              <p className="text-base font-medium leading-7 text-fg">{graduateCourse.title}</p>
-              {graduateCourse.description ? (
-                <p className="mt-1 max-w-xl text-pretty text-[15px] leading-6 text-muted">
-                  {graduateCourse.description}
-                </p>
-              ) : null}
-            </Row>
-          ) : null}
-
-          {coursework?.length ? (
-            <Row delay={0.15} label={<h4 className={LABEL}>Coursework</h4>}>
-              {/* Two columns from sm up: they fall on the page grid and split CS from math. */}
-              <ul className={`gap-x-8 sm:columns-2 ${LIST}`}>
-                {coursework.map((course) => (
-                  <li key={course} className="break-inside-avoid">
-                    {course}
-                  </li>
-                ))}
-              </ul>
-            </Row>
-          ) : null}
-
-          {skillGroups?.length ? (
-            <Row delay={0.2} label={<h3 className={LABEL}>Tools</h3>}>
-              <div className="grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-4">
-                {skillGroups.map((group) => (
-                  <div key={group.label}>
-                    <h4 className={LABEL}>{group.label}</h4>
-                    <ul className={`mt-2 ${LIST}`}>
-                      {group.items.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </Row>
-          ) : null}
+            <div className="mt-5 border-t border-line">
+              {(coursework?.length > 0 || graduateCourse) && (
+                <Disclosure title="Coursework">
+                  {graduateCourse && (
+                    <div className="mb-4">
+                      <h4 className="font-medium">Graduate course</h4>
+                      <p className="text-muted">{graduateCourse.title}</p>
+                      {graduateCourse.description && <p className="text-muted">{graduateCourse.description}</p>}
+                    </div>
+                  )}
+                  <ul className="gap-x-6 text-muted sm:columns-2">
+                    {coursework?.map((course) => (
+                      <li key={course} className="break-inside-avoid">{course}</li>
+                    ))}
+                  </ul>
+                </Disclosure>
+              )}
+              {skillGroups?.length > 0 && (
+                <Disclosure title="Languages and tools">
+                  <dl className="grid gap-4 sm:grid-cols-2 sm:gap-6">
+                    {skillGroups.map(({ label, items }) => (
+                      <div key={label}>
+                        <dt className="font-medium">{label}</dt>
+                        <dd className="mt-1 text-pretty text-muted">{items.join(', ')}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Disclosure>
+              )}
+            </div>
+          </div>
         </div>
       </Container>
     </Section>
-  );
-}
-
-/**
- * One line of the sheet: label on the left (4 of 12 columns), content on the
- * right (8 of 12), so every sub-column below lands on the page grid.
- */
-function Row({ label, delay = 0, children }) {
-  return (
-    <Reveal
-      delay={delay}
-      className="grid gap-4 border-b border-line py-8 lg:grid-cols-12 lg:gap-8 lg:py-10"
-    >
-      <div className="lg:col-span-4">{label}</div>
-      <div className="min-w-0 lg:col-span-8">{children}</div>
-    </Reveal>
-  );
-}
-
-/**
- * "A · B · C" that wraps cleanly: items never break inside, and each item's
- * leading dot hangs into a clipped gutter, so no line starts with a dot.
- */
-function MetaLine({ items, className }) {
-  return (
-    <div className={cn('overflow-hidden', className)}>
-      <ul className="-ml-5 flex flex-wrap text-[15px] leading-6 text-muted">
-        {items.map((item) => (
-          <li key={item} className="whitespace-nowrap">
-            <span aria-hidden="true" className="inline-block w-5 text-center text-line-strong">
-              ·
-            </span>
-            {item}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

@@ -23,37 +23,39 @@ import { createFeed } from './feed';
 import { approach, clamp, damp, lerp, smooth } from './math';
 import { readPalette } from '../palette';
 
-const HOME = { x: 0, z: 0, yaw: -0.62 };
-// The taped play field (metres): toys land, roll and are dragged inside it.
-// Deep rather than wide, so all of it fits the frame with the robot large.
+const LAB = { theme: 'dark', bg: '#0d1016', fg: '#e4eeff', accent: '#589bff' };
+const ROOMS = {
+  park: () => import('./rooms/park.js'),
+  office: () => import('./rooms/office.js'),
+};
+const ROOM_TARGET = new Vector3(0, 0.55, -0.32);
+const ROOM_DISTANCE = 8.5;
+const SCAN_DURATION = 2.4;
+const HOME = { x: 0, z: 0, yaw: -0.84 };
+// The play field (metres): toys land, roll and are dragged inside it.
 const FIELD = { minX: -0.9, maxX: 0.9, minZ: -1.5, maxZ: 0.75 };
 const MARGIN = 0.1;
-const TARGET = new Vector3(0, 0.14, 0.05);
-// Camera framing: a 3/4 view of a square reference frame (the poster) that
-// holds the whole field. Wide stages crop its top and bottom by up to
-// `crop`, narrow ones fit its width; the poster is sized in CSS with the
-// same rule (see RobotStage).
-export const VIEW = { az: 0.03, el: 0.33, dist: 6.6, fov: 20, crop: 0.72 };
+const TARGET = new Vector3(0, 0.36, 0.05);
+// Camera framing: start in a 3/4 pose. Wide stages crop the square poster
+// down to 72% of its height, matching the sizing in RobotStage.
+export const VIEW = { az: 0.03, el: 0.325, dist: 4.53, fov: 20, crop: 0.72 };
 // Where the gripper camera looks on frame one (and in the poster), and the
 // toy lying on the floor before anyone throws one.
-const FIRST_LOOK = new Vector3(-0.95, 0.1, 1.15);
-const FIRST_TOY = { x: -0.5, z: 0.5, heading: 0.45 };
+const FIRST_LOOK = new Vector3(-1.15, 0.5, 1.15);
+const FIRST_TOY = { x: -0.48, z: 0.49, heading: 0.49 };
 const ROBOT_BOX = new Box3(new Vector3(-0.26, 0, -0.52), new Vector3(0.26, 0.9, 0.66));
 const UP = new Vector3(0, 1, 0);
 
 // Quality steps for slower GPUs: render scale, shadow map size, camera rate.
 // None of them recompile shaders.
 const QUALITY = [
-  { ratio: 1, min: 1, shadow: 2048, feed: 1 / 30 },
-  { ratio: 0.75, min: 1, shadow: 1024, feed: 1 / 20 },
+  { ratio: 1, min: 1, shadow: 1024, feed: 1 / 30 },
+  { ratio: 0.75, min: 1, shadow: 768, feed: 1 / 20 },
   { ratio: 0.5, min: 0.75, shadow: 512, feed: 1 / 12 },
 ];
 
-// The camera inset shows only while there is something to watch: from a
-// throw or drag until a moment after the toy is back on the floor. It sits
-// out the dance, when the camera points at the sky.
-const WATCH = new Set(['track', 'approach', 'reach', 'lift', 'return', 'present']);
-const LINGER = 2.2;
+// Keep the inset on the toy only while the gripper is tracking it.
+const WATCH = new Set(['track', 'approach', 'reach']);
 const FEED_FADE = 0.3; // seconds; matches the frame's CSS opacity transition
 
 const yieldToPage = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -78,12 +80,14 @@ export function createRobotScene({
   onReady,
   onAnnounce,
   onInteract,
+  onStatus,
+  onPhase,
   onLost,
   onSlow,
 }) {
   const el = (key) => overlay[key]?.current;
   const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:pan-y;outline:none';
+  canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:pan-y pinch-zoom;outline:none';
   let renderer;
   try {
     renderer = new WebGLRenderer({
@@ -108,8 +112,9 @@ export function createRobotScene({
   // Layer 1 holds the gripper and a held toy: drawn in the main view and in
   // shadows, but invisible to the robot's own palm camera.
   camera.layers.enable(1);
-  const materials = createMaterials();
-  const toyMaterial = new MeshStandardMaterial({ roughness: 0.5 });
+  const scanHeight = { value: -1 };
+  const materials = createMaterials(scanHeight);
+  const toyMaterial = new MeshStandardMaterial({ color: 0xff5108, roughness: 0.48 });
   const toyGeometry = boneGeometry();
   const toys = [createToy(toyGeometry, toyMaterial), createToy(toyGeometry, toyMaterial)];
   for (const t of toys) scene.add(t.mesh);
@@ -123,6 +128,18 @@ export function createRobotScene({
   let stage = null;
 
   let palette = initialPalette;
+  let immersive = false;
+  let guide = 0;
+  let roomRequest = 0;
+  let environment = 'lab';
+  let activeRoom = null;
+  let roomHull = [];
+  let closeUp = 0;
+  let zoomRequested = false;
+  let labTime = 0;
+  let labBlend = 0;
+  let scanProgress = 0;
+  let pendingImpact = false;
   let status = 'idle';
   let ready = false;
   let running = false;
@@ -141,44 +158,145 @@ export function createRobotScene({
   const orbit = { az: 0, el: 0, goalAz: 0, goalEl: 0, px: 0, py: 0, goalPx: 0, goalPy: 0 };
 
   function placeCamera() {
-    const az = VIEW.az + orbit.az + orbit.px * 0.045;
-    const el = VIEW.el + orbit.el + orbit.py * 0.02;
+    const target = activeRoom ? ROOM_TARGET : TARGET;
+    const distance = activeRoom ? ROOM_DISTANCE : VIEW.dist;
+    const az = (activeRoom ? 0.31 : VIEW.az) + orbit.az + orbit.px * 0.045;
+    const roomElevation = 0.52 + 0.13 * clamp((1.2 - camera.aspect) * 2.4, 0, 1) * (1 - closeUp);
+    const el = (activeRoom ? roomElevation : VIEW.el - 0.115 * labBlend) + orbit.el + orbit.py * 0.02;
     camera.position.set(
-      TARGET.x + VIEW.dist * Math.sin(az) * Math.cos(el),
-      TARGET.y + VIEW.dist * Math.sin(el),
-      TARGET.z + VIEW.dist * Math.cos(az) * Math.cos(el)
+      target.x + distance * Math.sin(az) * Math.cos(el),
+      target.y + distance * Math.sin(el),
+      target.z + distance * Math.cos(az) * Math.cos(el)
     );
-    camera.lookAt(TARGET);
+    wallNormal.set(Math.sin(az), 0, Math.cos(az));
+    wallPlane.constant = -wallNormal.dot(TARGET) - 1.3;
+    camera.lookAt(target);
     camera.updateMatrixWorld();
   }
 
-  // Auto-framing: `zoom` is the fraction of the reference frame's height in
-  // view. It sits at the stage's default and widens just enough to keep the
-  // raised arm and the body's ends inside the frame, then eases back.
+  // Project the extremities in the original poster's coordinate system.
+  // A raised arm can use the empty space below the feet by re-centring the
+  // frame; only widen the lens if the whole motion needs the extra room.
   const TAN = Math.tan((VIEW.fov * Math.PI) / 360);
   const corner = new Vector3();
   let baseZoom = 1;
   let zoom = 1;
+  let centerX = 0;
+  let centerY = 0;
+
+  // Fit each side individually: empty air above the front of a cutaway
+  // should not shift the room off-centre on narrow screens. Cache the
+  // bounds once, including walls that disappear during an orbit.
+  function measureRoom(root) {
+    const points = [];
+    root.updateMatrixWorld();
+    root.traverse((object) => {
+      if (!object.isMesh || object.material.transparent) return;
+      const geometry = object.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      const { min, max } = geometry.boundingBox;
+      for (let i = 0; i < 8; i++) {
+        const point = new Vector3(i & 1 ? min.x : max.x, i & 2 ? min.y : max.y, i & 4 ? min.z : max.z);
+        points.push(point.applyMatrix4(object.matrixWorld));
+      }
+    });
+    return points;
+  }
+
+  function frameRoom(dt, bounds, aspect) {
+    // Keep the floor under the finger when a running fetch is interrupted
+    // by a drag. A resize (dt = 0) still needs a fresh projection.
+    if (dragId !== null && dt > 0) return;
+    let left = Infinity;
+    let right = -Infinity;
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (const point of roomHull) {
+      corner.copy(point).applyMatrix4(camera.matrixWorldInverse);
+      const k = -1 / (corner.z * TAN);
+      left = Math.min(left, corner.x * k);
+      right = Math.max(right, corner.x * k);
+      bottom = Math.min(bottom, corner.y * k);
+      top = Math.max(top, corner.y * k);
+    }
+    // Leaf canopies and rounded turf leave extra air at the corners.
+    const margin = environment === 'park' ? 1.91 : 1.84;
+    const wide = Math.max((right - left) / aspect, top - bottom) / margin;
+    const follow = brain.state !== 'idle' && dragId === null && !reducedMotion.matches;
+    const target = guide || zoomRequested ? 1 : follow ? 0.64 : 0;
+    closeUp = reducedMotion.matches ? target : damp(closeUp, target, target ? 4 : 2.6, dt);
+
+    // Ease toward the moving rig rather than the centre of the platform.
+    // Cap the zoom by its projected span, including the gripper and toy.
+    const tight = Math.max(bounds.span / 1.48, 0.5);
+    const x = lerp((left + right) / 2, bounds.x, closeUp);
+    const y = lerp((top + bottom) / 2, bounds.y, closeUp);
+    const desired = lerp(wide, tight, closeUp);
+    const animate = dt > 0 && !reducedMotion.matches;
+    zoom = animate ? Math.max(bounds.span / 1.8, damp(zoom, desired, 11, dt)) : desired;
+    centerX = animate ? damp(centerX, x, 9, dt) : x;
+    centerY = animate ? damp(centerY, y, 9, dt) : y;
+  }
 
   function frameRobot(dt) {
-    let need = baseZoom;
-    const s = ctl.state;
-    const fit = (p, pad) => {
-      p.applyMatrix4(camera.matrixWorldInverse);
-      if (p.z > -0.1) return;
-      need = Math.max(
-        need,
-        (p.y / -p.z / TAN + pad) / 0.88,
-        (Math.abs(p.x / -p.z) / TAN + pad) / (0.94 * camera.aspect)
-      );
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    const fit = (object, radius, vertical = radius) => {
+      corner.setFromMatrixPosition(object.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      const scale = -1 / (corner.z * TAN);
+      minX = Math.min(minX, (corner.x - radius) * scale);
+      maxX = Math.max(maxX, (corner.x + radius) * scale);
+      minY = Math.min(minY, (corner.y - vertical) * scale);
+      maxY = Math.max(maxY, (corner.y + vertical) * scale);
     };
-    for (const o of [rig.arm.elbow, rig.arm.wrist, rig.arm.grasp]) fit(o.getWorldPosition(corner), 0.06);
-    for (const end of [0.5, -0.5]) {
-      fit(corner.set(s.x + Math.sin(s.yaw) * end, 0.5, s.z + Math.cos(s.yaw) * end), 0.04);
+    for (const leg of rig.legs) {
+      fit(leg.thigh, 0.118);
+      fit(leg.knee, 0.05);
     }
-    zoom = dt > 0 ? damp(zoom, need, need > zoom ? 5 : 1.2, dt) : need;
+    for (const foot of ctl.feet) {
+      corner.copy(foot.pos).applyMatrix4(camera.matrixWorldInverse);
+      const scale = -1 / (corner.z * TAN);
+      minX = Math.min(minX, (corner.x - 0.04) * scale);
+      maxX = Math.max(maxX, (corner.x + 0.04) * scale);
+      minY = Math.min(minY, (corner.y - 0.04) * scale);
+    }
+    fit(rig.arm.shoulder, 0.078);
+    fit(rig.arm.elbow, 0.064);
+    fit(rig.arm.wrist, 0.05);
+    fit(rig.arm.grasp, 0.075);
+    const toy = brain.toy;
+    if (toy?.onFloor) fit(toy.mesh, 0.075, 0.04);
+
+    // Keep the camera still around home. Damping absorbs sway, with a
+    // hard reserve at the edges for the fast part of a wave or a catch.
+    const aspect = camera.aspect;
+    // In the lab, reserve space for the title and bottom action bar on
+    // wide screens. On phones, use the entire width for the model.
+    const sideBar = width > height && height < 480;
+    const room = guide || activeRoom ? 1 : lerp(1, sideBar ? 0.9 : clamp(1 - 182 / height, 0.59, 0.88), labBlend);
+    const span = Math.max((maxY - minY) / room, (maxX - minX) / aspect);
+    if (activeRoom) {
+      frameRoom(dt, { span, x: (minX + maxX) / 2, y: (minY + maxY) / 2 }, aspect);
+      camera.fov = (Math.atan(TAN * zoom) * 360) / Math.PI;
+      camera.setViewOffset(aspect, 1, centerX / (2 * zoom), -centerY / (2 * zoom), aspect, 1);
+      return;
+    }
+    const idle = brain.state === 'idle';
+    const labZoom = Math.max(0.75 / aspect, 0.68 / room);
+    const need = Math.max(lerp(baseZoom, labZoom, labBlend), span / (idle ? 1.84 : 1.72));
+    zoom = dt > 0 ? Math.max(span / 1.9, damp(zoom, need, need > zoom ? 9 : 2.2, dt)) : need;
+    function follow(value, low, high, half) {
+      const zone = half * (idle ? 0.94 : 0.88);
+      const target = clamp(0, high - zone, low + zone);
+      const next = dt > 0 ? damp(value, target, 7, dt) : target;
+      return clamp(next, high - half * 0.96, low + half * 0.96);
+    }
+    centerX = follow(centerX, minX, maxX, zoom * aspect);
+    centerY = follow(centerY, minY, maxY, zoom * room);
     camera.fov = (Math.atan(TAN * zoom) * 360) / Math.PI;
-    camera.updateProjectionMatrix();
+    camera.setViewOffset(aspect, 1, centerX / (2 * zoom), -centerY / (2 * zoom), aspect, 1);
   }
 
   const baseRatio = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
@@ -188,13 +306,31 @@ export function createRobotScene({
   let width = 0;
   let height = 0;
 
+  // Keep the camera inset opposite the fetch target. The CSS frame and
+  // renderer viewport share an origin, even after a resize mid-fetch.
+  let insetLeft = false;
+  let insetX = 0;
+  function positionInset(left) {
+    insetLeft = left;
+    const frame = el('frame');
+    if (!feed?.rect.w || !frame) return;
+    const x = left ? width - insetX - feed.rect.w : insetX;
+    feed.rect.x = x;
+    frame.style.transform = left ? `translateX(${x - insetX}px)` : '';
+  }
+
   function resize() {
     const w = host.clientWidth;
     const h = host.clientHeight;
     if (!w || !h) return;
     width = w;
     height = h;
-    renderer.setPixelRatio(pixelRatio);
+    // Keep a tall Retina window from allocating a full desktop-sized 2x
+    // multisample buffer when the same canvas expands into the lab.
+    const q = QUALITY[quality];
+    const limit = immersive ? Math.max(0.85, Math.sqrt((mobile ? 1150000 : 2800000) / (w * h))) : baseRatio;
+    pixelRatio = Math.min(limit, Math.max(q.min, baseRatio * q.ratio));
+    if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     baseZoom = Math.max(1 / camera.aspect, VIEW.crop);
@@ -206,9 +342,9 @@ export function createRobotScene({
     }
     const inset = el('frame');
     if (feed && inset) {
-      const f = inset.getBoundingClientRect();
-      const c = canvas.getBoundingClientRect();
-      feed.setRect(f.left - c.left, f.top - c.top, f.width, f.height, pixelRatio);
+      insetX = inset.offsetLeft;
+      feed.setRect(insetX, inset.offsetTop, inset.offsetWidth, inset.offsetHeight, pixelRatio);
+      positionInset(insetLeft);
     }
     if (ready && !running && !lost) frame(0);
   }
@@ -216,9 +352,8 @@ export function createRobotScene({
   function setQuality(level) {
     quality = level;
     const q = QUALITY[level];
-    pixelRatio = Math.max(q.min, baseRatio * q.ratio);
     feedInterval = q.feed;
-    stage.setShadowSize(Math.min(q.shadow, mobile ? 1024 : 2048));
+    stage.setShadowSize(Math.min(q.shadow, mobile ? 768 : 1024));
     resize();
   }
 
@@ -245,23 +380,16 @@ export function createRobotScene({
   const inField = (p, m = MARGIN) =>
     p.x > FIELD.minX + m && p.x < FIELD.maxX - m && p.z > FIELD.minZ + m && p.z < FIELD.maxZ - m;
 
-  // A throw target must be on the field, inside the canvas, clear of the
-  // overlays and (on desktop) clear of the name.
-  function onScreen(p) {
+  // Keep throws clear of the edges and the inset using cached geometry.
+  // This also runs for the moving reticle, so avoid repeated layout reads.
+  function onScreen(p, projected = probe) {
     if (!inField(p)) return false;
-    probe.copy(p).project(camera);
-    const x = (probe.x * 0.5 + 0.5) * width;
-    const y = (0.5 - probe.y * 0.5) * height;
-    const left = window.innerWidth >= 1024 ? 0.14 : 0.03;
-    if (x < width * left || x > width * 0.97 || y < height * 0.05 || y > height * 0.95) return false;
-    const c = canvas.getBoundingClientRect();
-    for (const key of ['frame', 'controls']) {
-      const r = el(key)?.getBoundingClientRect();
-      if (r?.width && x > r.left - c.left - 48 && x < r.right - c.left + 48 && y > r.top - c.top - 56 && y < r.bottom - c.top + 48) {
-        return false;
-      }
-    }
-    return true;
+    projected.copy(p).project(camera);
+    const x = (projected.x * 0.5 + 0.5) * width;
+    const y = (0.5 - projected.y * 0.5) * height;
+    if (x < width * 0.07 || x > width * 0.93 || y < height * 0.05 || y > height * 0.92) return false;
+    const r = feed?.rect;
+    return guide || !r?.w || x < r.x - 32 || x > r.x + r.w + 32 || y > r.y + r.h + 40;
   }
 
   // Cheap box test for the hover cursor; clicks confirm against the meshes.
@@ -314,21 +442,42 @@ export function createRobotScene({
     if (!ready) return;
     endDrag(false);
     clampTarget(p);
+    pendingImpact = true;
+    positionInset(probe.copy(p).project(camera).x > 0);
     const from = launchFrom(p);
     brain.throwTo(p, from, clamp(0.45 + from.distanceTo(p) * 0.12, 0.7, 1.1));
     onInteract?.();
     if (!running && !lost) frame(0);
   }
 
+  function perform(action) {
+    if (!ready || !brain.perform(action)) return false;
+    onInteract?.();
+    if (!running && !lost) frame(0);
+    return true;
+  }
+
   function throwRandom() {
     if (!ready) return;
     const s = ctl.state;
+    // Choose a visible side of the robot over a long throw behind its back.
+    // This also keeps the action clear of the camera inset on small screens.
     const p = new Vector3();
-    for (let i = 0; i < 40; i++) {
-      p.set(lerp(FIELD.minX, FIELD.maxX, Math.random()), 0, lerp(FIELD.minZ, FIELD.maxZ, Math.random()));
-      if (onScreen(p) && Math.hypot(p.x - s.x, p.z - s.z) > 0.85) break;
+    const best = new Vector3();
+    const projected = new Vector3();
+    let score = -Infinity;
+    for (let i = 0; i < 24; i++) {
+      p.set(lerp(FIELD.minX, FIELD.maxX, Math.random()), 0, lerp(-0.95, FIELD.maxZ, Math.random()));
+      const distance = Math.hypot(p.x - s.x, p.z - s.z);
+      if (distance < 0.72 || !onScreen(p, projected)) continue;
+      const visibility = Math.abs(projected.x) - Math.abs(distance - 0.87) * 0.7;
+      if (visibility > score) {
+        score = visibility;
+        best.copy(p);
+        if (score > 0.76) break;
+      }
     }
-    throwTo(p);
+    throwTo(score === -Infinity ? p : best);
   }
 
   // Dragging the toy ---------------------------------------------------------
@@ -343,7 +492,7 @@ export function createRobotScene({
   let handleY = -1;
 
   function onHandleDown(e) {
-    if (e.button !== 0 || !ready || dragId !== null || !brain.grab()) return;
+    if (e.button !== 0 || !e.isPrimary || !ready || dragId !== null || !brain.grab()) return;
     const handle = e.currentTarget;
     handle.setPointerCapture(e.pointerId);
     handle.style.cursor = 'grabbing';
@@ -375,13 +524,20 @@ export function createRobotScene({
       handle.style.cursor = '';
     }
     dragId = null;
-    if (drop) brain.drop();
+    if (drop) {
+      pendingImpact = true;
+      if (brain.toy) positionInset(probe.copy(brain.toy.mesh.position).project(camera).x > 0);
+      brain.drop();
+    }
   }
 
   /** Keep the handle over the toy while it can be picked up. */
   function updateHandle() {
     const handle = el('handle');
     if (!handle) return;
+    // A 64px drag handle would cover most of the small robot in a room.
+    const size = activeRoom && closeUp < 0.5 ? '44px' : '';
+    if (handle.style.width !== size) handle.style.width = handle.style.height = size;
     const toy = dragId !== null ? brain.toy : brain.draggable;
     let show = false;
     if (toy?.mesh.visible) {
@@ -412,7 +568,7 @@ export function createRobotScene({
   }
 
   function onPointerDown(e) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !e.isPrimary) return;
     input.down = {
       id: e.pointerId,
       x: e.clientX,
@@ -422,7 +578,7 @@ export function createRobotScene({
       az: orbit.goalAz,
       el: orbit.goalEl,
     };
-    if (e.pointerType === 'mouse') canvas.setPointerCapture(e.pointerId);
+    if (immersive || e.pointerType === 'mouse') canvas.setPointerCapture(e.pointerId);
   }
 
   function onPointerMove(e) {
@@ -434,28 +590,29 @@ export function createRobotScene({
     if (!d || d.id !== e.pointerId) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
-    // Touch only orbits on horizontal drags; vertical drags scroll the page.
-    if (!input.dragging && (Math.abs(dx) > 8 || (d.type === 'mouse' && Math.abs(dy) > 8))) {
+    // The page keeps vertical scrolling. Inside the full-screen viewer,
+    // touch and mouse can both tilt the camera as well as orbit it.
+    const tilt = immersive || d.type === 'mouse';
+    const drag = tilt ? Math.max(Math.abs(dx), Math.abs(dy)) > 8 : Math.abs(dx) > Math.max(8, Math.abs(dy));
+    if (!input.dragging && drag) {
       input.dragging = true;
+      onInteract?.();
       canvas.style.cursor = 'grabbing';
     }
     if (input.dragging) {
-      orbit.goalAz = clamp(d.az - dx * 0.005, -0.75, 0.75);
-      if (d.type === 'mouse') orbit.goalEl = clamp(d.el + dy * 0.003, -0.2, 0.28);
+      // A half-width swipe inspects the opposite side, with no hard stop.
+      orbit.goalAz = d.az - (dx * Math.PI * 2) / Math.max(300, width);
+      if (tilt) orbit.goalEl = clamp(d.el + dy * 0.003, immersive ? -0.11 : -0.2, 0.3);
     }
   }
 
   function onPointerUp(e) {
     const d = input.down;
     if (!d || d.id !== e.pointerId) return;
-    if (!input.dragging && performance.now() - d.t < 600) {
+    if (!input.dragging && performance.now() - d.t < 600 && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 8) {
       setNdc(e.clientX, e.clientY);
-      if (hitsRobot()) {
-        brain.poke();
-        if (!running && !lost) frame(0);
-      } else if (raycaster.ray.intersectPlane(floorPlane, hit)) {
-        throwTo(hit.clone());
-      }
+      if (hitsRobot()) perform('trick');
+      else if (raycaster.ray.intersectPlane(floorPlane, hit)) throwTo(hit.clone());
     }
     if (input.dragging) input.released = performance.now();
     input.down = null;
@@ -463,7 +620,9 @@ export function createRobotScene({
     canvas.style.cursor = '';
   }
 
-  function onPointerCancel() {
+  function onPointerCancel(e) {
+    if (e.pointerId !== input.down?.id) return;
+    canvas.style.cursor = '';
     if (input.dragging) input.released = performance.now();
     input.down = null;
     input.dragging = false;
@@ -475,13 +634,20 @@ export function createRobotScene({
 
   /** Pointer-driven gaze, parallax and the floor reticle (once per frame). */
   function updatePointer(dt) {
+    if (dragId !== null) {
+      brain.setPointer(null);
+      hover.z = hoverAlpha = 0;
+      return;
+    }
     const active = input.mouse && performance.now() - input.moved < 6000;
     const parallax = active && !reducedMotion.matches;
     orbit.goalPx = parallax ? clamp((input.x / window.innerWidth) * 2 - 1, -1, 1) : 0;
     orbit.goalPy = parallax ? clamp((input.y / window.innerHeight) * 2 - 1, -1, 1) : 0;
     // A few seconds after a drag, drift back to the composed view.
-    if (!input.dragging && input.released && performance.now() - input.released > 5000) {
-      orbit.goalAz = damp(orbit.goalAz, 0, 0.8, dt);
+    if (!immersive && !input.down && input.released && performance.now() - input.released > 5000 && !reducedMotion.matches) {
+      const turn = Math.PI * 2;
+      const nearest = Math.round(orbit.goalAz / turn) * turn;
+      orbit.goalAz = damp(orbit.goalAz, nearest, 0.8, dt);
       orbit.goalEl = damp(orbit.goalEl, 0, 0.8, dt);
     }
     orbit.px = damp(orbit.px, orbit.goalPx, 2.5, dt);
@@ -490,7 +656,7 @@ export function createRobotScene({
     orbit.el = damp(orbit.el, orbit.goalEl, 7, dt);
 
     let floorHover = false;
-    if (active) {
+    if (active && !input.dragging) {
       setNdc(input.x, input.y);
       const ray = raycaster.ray;
       // Floor points count only if they are not behind the robot.
@@ -523,16 +689,12 @@ export function createRobotScene({
   let feedClock = Infinity;
   let hudText = '';
   let boxShown = false;
-  let clock = 0;
-  let watchUntil = -1;
   let feedFade = 0;
   let feedShown = false;
 
-  /** Fade the inset in for a fetch and out a moment after (WebGL quad and DOM frame together). */
+  /** Fade the WebGL camera and its DOM frame together. */
   function updateInset(dt) {
-    clock += dt;
-    if (WATCH.has(brain.state)) watchUntil = clock + (brain.state === 'present' ? LINGER : 0);
-    const want = Boolean(feed?.rect.w) && clock < watchUntil;
+    const want = !guide && Boolean(feed.rect.w) && WATCH.has(brain.state) && dragId === null && !input.dragging;
     feedFade = approach(feedFade, want ? 1 : 0, dt / FEED_FADE);
     if (want === feedShown) return;
     feedShown = want;
@@ -543,6 +705,13 @@ export function createRobotScene({
 
   function step(dt) {
     if (!poster) updatePointer(dt);
+    labTime = approach(labTime, immersive ? 1 : 0, dt / 0.55);
+    labBlend = smooth(labTime);
+    if (brain.state === 'scan') {
+      scanProgress += dt / SCAN_DURATION;
+      if (scanProgress >= 1) brain.endScan();
+    }
+    scanHeight.value = brain.state === 'scan' ? 1.17 * scanProgress : -1;
     brain.update(dt);
     ctl.update(dt);
     for (const t of toys) t.update(dt, FIELD);
@@ -554,9 +723,16 @@ export function createRobotScene({
       toy.mesh.getWorldPosition(toyWorld);
       strength = (1 - smooth((toyWorld.y - TOY_REST) / 0.7)) * 0.9 * (toy.state === 'fading' ? toy.fade : 1);
     }
+    if (pendingImpact && toy?.landed) {
+      pendingImpact = false;
+      stage.impact(toyWorld.x, toyWorld.z);
+    }
+    stage.updateLab(dt, labBlend, scanHeight.value, scanProgress, ctl.state);
     stage.update(ctl, toyWorld, strength, hover);
     scene.updateMatrixWorld();
     frameRobot(dt);
+    activeRoom?.update(camera);
+    if (guide) updateMarker();
     if (feed) updateInset(dt);
     if (!poster) updateHandle();
   }
@@ -590,7 +766,7 @@ export function createRobotScene({
 
   function draw(dt) {
     renderer.shadowMap.needsUpdate = true;
-    const inset = feed && feedFade > 0;
+    const inset = feed?.rect.w && feedFade > 0;
     if (inset) {
       feedClock += dt;
       if (feedClock >= feedInterval) {
@@ -649,17 +825,28 @@ export function createRobotScene({
     if (median > 34 && quality < QUALITY.length - 1) setQuality(quality + 1);
   }
 
+  // Let Safari composite a scroll without competing for GPU time. Keep
+  // the last complete frame on screen and resume without a physics jump.
+  let scrolledAt = -Infinity;
+  function onScroll() {
+    if (running) scrolledAt = performance.now();
+  }
+
   function tick(now) {
     raf = requestAnimationFrame(tick);
-    // Nothing happening: 30 fps is plenty for breathing and sway.
+    if (now - scrolledAt < 90 && !input.down && dragId === null) {
+      last = now;
+      return;
+    }
+    // Breathing and sway need 20 fps. Run at full speed on interaction.
     const calm =
-      brain.state === 'idle' && hoverAlpha < 0.01 && now - Math.max(input.moved, lastEvent) > 4000;
-    if (calm && last && now - last < 30) return;
+      brain.state === 'idle' && hoverAlpha < 0.01 && now - Math.max(input.moved, lastEvent) > 1800;
+    if (calm && last && now - last < 46) return;
     const ms = last ? now - last : 0;
     last = now;
     frame(Math.min(ms / 1000, 1 / 20));
     // Calm frames are spaced out on purpose; only count them when slow.
-    if (ms) measure(calm && ms < 50 ? 16 : ms);
+    if (ms) measure(calm && ms < 65 ? 16 : ms);
   }
 
   function sync() {
@@ -683,9 +870,9 @@ export function createRobotScene({
   }
 
   function applyPalette(p) {
-    stage?.setPalette(p);
-    feed?.setPalette(p);
-    toyMaterial.color.set(p.accent);
+    const colors = immersive ? LAB : p;
+    stage?.setPalette(colors, environment);
+    feed?.setPalette(colors);
   }
 
   // Boot ------------------------------------------------------------------
@@ -739,6 +926,7 @@ export function createRobotScene({
 
   async function boot() {
     await yieldToPage();
+    if (disposed) return;
     const steps = buildRobot(materials);
     let next = steps.next();
     while (!next.done) {
@@ -760,7 +948,10 @@ export function createRobotScene({
       canDance: () => !reducedMotion.matches,
       onChange(state, message) {
         lastEvent = performance.now();
+        if (state === 'scan') scanProgress = 0;
         status = STATUS[state];
+        onStatus?.(status);
+        onPhase?.(state);
         if (message) onAnnounce?.(message);
       },
     });
@@ -793,6 +984,7 @@ export function createRobotScene({
     intersection.observe(host);
     canvas.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
@@ -855,6 +1047,166 @@ export function createRobotScene({
 
   canvas.addEventListener('webglcontextlost', onContextLost);
 
+  function clearRoom() {
+    if (!activeRoom) return;
+    scene.remove(activeRoom.root);
+    activeRoom.dispose();
+    activeRoom = null;
+    roomHull = [];
+    environment = 'lab';
+    closeUp = 0;
+  }
+
+  /** Compile offstage and swap only if this is still the latest request.
+   * Every stale instance owns its geometry and releases it before returning. */
+  async function setEnvironment(name) {
+    if (!ready || !immersive || disposed || lost) return false;
+    const request = ++roomRequest;
+    if (name === environment) {
+      setCloseUp(false);
+      return true;
+    }
+    let next = null;
+    let hull = [];
+    try {
+      if (name !== 'lab') {
+        if (name !== 'park' && name !== 'office') return false;
+        const module = await ROOMS[name]();
+        if (request !== roomRequest || disposed || lost) return false;
+        next = module.createRoom();
+        hull = measureRoom(next.root);
+        if (!hull.length) throw new Error('Empty room');
+        next.update(camera);
+        await renderer.compileAsync(next.root, camera, scene);
+        if (request !== roomRequest || disposed || lost) {
+          next.dispose();
+          return false;
+        }
+      }
+    } catch {
+      next?.dispose();
+      return false;
+    }
+    clearRoom();
+    activeRoom = next;
+    roomHull = hull;
+    environment = name;
+    if (next) scene.add(next.root);
+    resetView(true);
+    feedClock = Infinity;
+    applyPalette(palette);
+    frame(0);
+    return true;
+  }
+
+  function setCloseUp(value) {
+    zoomRequested = Boolean(activeRoom && value);
+    lastEvent = performance.now();
+  }
+
+  function resetView(immediate = false) {
+    setCloseUp(false);
+    input.down = null;
+    input.dragging = false;
+    input.released = 0;
+    input.mouse = false;
+    canvas.style.cursor = '';
+    const turn = Math.PI * 2;
+    orbit.goalAz = Math.round(orbit.az / turn) * turn;
+    orbit.goalEl = 0;
+    if (immediate || reducedMotion.matches) {
+      orbit.az = orbit.goalAz = orbit.el = orbit.px = orbit.py = 0;
+    }
+    lastEvent = performance.now();
+  }
+
+  function setGuide(step) {
+    guide = immersive && step >= 1 && step <= 4 ? step : 0;
+    lastEvent = performance.now();
+    if (!guide && el('marker')) el('marker').style.visibility = 'hidden';
+    if (guide) {
+      feedFade = 0;
+      feedShown = false;
+      if (el('frame')) el('frame').style.opacity = '0';
+    }
+  }
+
+  // Project the local bounds through the moving gripper as well as the toy
+  // transform. The resulting dimensions are CSS pixels at any render scale.
+  function updateToyBounds(style, mesh) {
+    const { min, max } = mesh.geometry.boundingBox;
+    let left = Infinity;
+    let right = -Infinity;
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (let i = 0; i < 8; i++) {
+      probe.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z)
+        .applyMatrix4(mesh.matrixWorld).project(camera);
+      left = Math.min(left, probe.x);
+      right = Math.max(right, probe.x);
+      top = Math.max(top, probe.y);
+      bottom = Math.min(bottom, probe.y);
+    }
+    const w = `${Math.ceil((right - left) * width * 0.5) + 10}px`;
+    const h = `${Math.ceil((top - bottom) * height * 0.5) + 10}px`;
+    if (style.getPropertyValue('--box-w') !== w) style.setProperty('--box-w', w);
+    if (style.getPropertyValue('--box-h') !== h) style.setProperty('--box-h', h);
+  }
+
+  function updateMarker() {
+    if (!guide) return;
+    const marker = el('marker');
+    if (!marker) return;
+    const toy = brain.toy;
+    const anchor = guide === 3 ? rig.arm.eye : toy?.state === 'held' ? rig.arm.grasp : toy?.mesh;
+    const { style, dataset } = marker;
+    if (!anchor?.visible) {
+      if (style.visibility !== 'hidden') style.visibility = 'hidden';
+      return;
+    }
+    probe.setFromMatrixPosition(anchor.matrixWorld).project(camera);
+    const x = (0.5 + 0.5 * probe.x) * width;
+    const y = (0.5 - 0.5 * probe.y) * height;
+    const show = x > 0 && x < width && y > 0 && y < height && Math.abs(probe.z) <= 1;
+    const visibility = show ? 'visible' : 'hidden';
+    if (style.visibility !== visibility) style.visibility = visibility;
+    if (!show) return;
+    const transform = `translate3d(${Math.round(x * 10) / 10}px, ${Math.round(y * 10) / 10}px, 0px)`;
+    if (style.transform !== transform) style.transform = transform;
+    const edge = x < 45 ? 'left' : x > width - 45 ? 'right' : undefined;
+    if (dataset.edge !== edge) {
+      if (edge) dataset.edge = edge;
+      else delete dataset.edge;
+    }
+    if (y < 52 && !dataset.below) dataset.below = 'true';
+    else if (y >= 52 && dataset.below) delete dataset.below;
+    if (guide === 2) updateToyBounds(style, toy.mesh);
+  }
+
+  function setImmersive(value) {
+    if (disposed || immersive === value) return;
+    immersive = value;
+    if (!immersive) {
+      roomRequest++;
+      clearRoom();
+      setGuide(0);
+      endDrag(false);
+      resetView(true);
+      pendingImpact = false;
+      hoverAlpha = feedFade = 0;
+      feedShown = false;
+      if (el('frame')) el('frame').style.opacity = '';
+      positionInset(false);
+      if (stage) stage.uniforms.uImpact.value.z = -1;
+      brain?.reset(FIRST_TOY, FIRST_TOY.heading);
+      ctl?.reset(HOME.x, HOME.z, HOME.yaw, FIRST_LOOK);
+      labTime = 0;
+    }
+    if (reducedMotion.matches) labTime = immersive ? 1 : 0;
+    lastEvent = performance.now();
+    setPalette(palette);
+  }
+
   function setPalette(p) {
     palette = p;
     applyPalette(p);
@@ -871,12 +1223,22 @@ export function createRobotScene({
     canvas,
     ready: boot(),
     throwRandom,
+    setImmersive,
+    setEnvironment,
+    setGuide,
+    setCloseUp,
+    resetView: () => resetView(),
+    scan: () => immersive && perform('scan'),
+    wave: () => perform('trick'),
+    dance: () => perform('dance'),
     setPalette,
     capture: poster ? (type = 'image/webp', q = 0.9) => canvas.toDataURL(type, q) : undefined,
 
     dispose() {
       if (disposed) return;
       disposed = true;
+      roomRequest++;
+      clearRoom();
       sync();
       themeObserver.disconnect();
       resizeObserver.disconnect();
@@ -884,12 +1246,16 @@ export function createRobotScene({
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', sync);
       const frameEl = el('frame');
-      if (frameEl) frameEl.style.opacity = '';
+      if (frameEl) {
+        frameEl.style.opacity = '';
+        frameEl.style.transform = '';
+      }
       const handle = el('handle');
       if (handle) {
         handle.removeEventListener('pointerdown', onHandleDown);
@@ -898,6 +1264,7 @@ export function createRobotScene({
         handle.removeEventListener('pointercancel', onHandleUp);
         handle.removeEventListener('lostpointercapture', onHandleUp);
         handle.style.display = '';
+        handle.style.width = handle.style.height = '';
         handle.style.cursor = '';
       }
       scene.traverse((o) => o.geometry?.dispose());

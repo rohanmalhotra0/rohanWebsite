@@ -1,136 +1,253 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { assetUrl } from '@/data/portfolioData';
-import Button from '@/components/primitives/Button';
+import {
+  ArrowRight,
+  BookOpen,
+  Bone,
+  Box,
+  Expand,
+  Hand,
+  Music2,
+  Play,
+  ScanLine,
+} from 'lucide-react';
 import useMediaQuery from '@/hooks/useMediaQuery';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import SpinHint from './SpinHint';
 import useRobotScene from './useRobotScene';
+import useRobotLab from './useRobotLab';
+import LabHeader from './LabHeader';
+import './lab.css';
+
+// Keep the scene usable if a guide chunk is unavailable after a deploy.
+const LabGuide = lazy(() =>
+  import('./LabGuide').catch(() => ({
+    default: function OfflineGuide({ lab }) {
+      return (
+        <button type="button" className="lab-start" onClick={lab.finish}>
+          Guide unavailable · Back to Spot
+        </button>
+      );
+    },
+  }))
+);
 
 const LIVE_LABEL =
-  'Interactive 3D model of a four-legged robot with an arm. Throw or drag its toy and it walks over, picks it up with its gripper and brings it back.';
+  'Interactive four-legged robot. Drag to spin, tap the robot to wave, or move the toy to play fetch.';
 const STILL_LABEL = 'A four-legged robot with an arm, standing on a lab floor.';
-// Small button on desktop, a full 44 px target on touch layouts.
-const TAP = 'max-lg:h-11 max-lg:px-4';
 // The poster fills the stage width on phones and about 55vw from lg up; an
 // 800px copy covers 1x screens and most phones below 2x. Keep in sync with
 // the preload in index.html.
 const POSTER_SIZES = '(min-width: 1024px) 55vw, 100vw';
 const posterSrcSet = (theme) =>
-  `${assetUrl(`img/hero/robot-${theme}-800.webp`)} 800w, ${assetUrl(`img/hero/robot-${theme}.webp`)} 1600w`;
+  `${assetUrl(`img/hero/robot-${theme}-800.webp?v=3`)} 800w, ${assetUrl(`img/hero/robot-${theme}.webp?v=3`)} 1600w`;
 
 /**
  * The robot stage: a poster still that paints immediately, cross-faded to
  * the live three.js scene once its chunk has loaded and drawn a frame.
  */
-export default function RobotStage({ className }) {
+export default function RobotStage() {
   const { theme } = useTheme();
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const stage = useRobotScene({ reducedMotion: reduced });
   const [posterFailed, setPosterFailed] = useState(false);
-  const { live, touched, canRun } = stage;
+  const { live, status, canRun } = stage;
+  const lab = useRobotLab(stage);
+  const busy = status !== 'idle';
+  const guiding = lab.step > 0;
+  const commands = [
+    {
+      label: 'Fetch',
+      icon: Bone,
+      run: stage.throwToy,
+      active: busy && !['waving', 'dancing', 'scanning'].includes(status),
+    },
+    { label: 'Wave', icon: Hand, run: stage.wave, active: status === 'waving' },
+    { label: 'Dance', icon: Music2, run: stage.dance, active: status === 'dancing' },
+  ];
+
+  if (lab.active)
+    commands.push({
+      label: 'Scan',
+      icon: ScanLine,
+      run: stage.scan,
+      active: status === 'scanning',
+    });
 
   return (
-    <div
-      className={cn(
-        'relative -mx-[var(--gutter)] [--gutter:clamp(1rem,4vw,2.5rem)]',
-        'lg:mx-0 lg:-mr-[var(--bleed)] lg:h-[min(calc(100svh-7rem),54rem)] lg:[--bleed:calc(max(0px,(100vw_-_78rem)/2)_+_var(--gutter)_-_1rem)]',
-        className
-      )}
-    >
-      <div className="relative h-[40svh] max-h-[440px] min-h-[280px] [container-type:size] lg:absolute lg:inset-0 lg:h-auto lg:max-h-none lg:min-h-0">
-        <div role="img" aria-label={live ? LIVE_LABEL : STILL_LABEL} className="absolute inset-0">
-          {posterFailed ? null : (
-            <img
-              ref={stage.posterRef}
-              src={assetUrl(`img/hero/robot-${theme}.webp`)}
-              srcSet={posterSrcSet(theme)}
-              sizes={POSTER_SIZES}
-              alt=""
-              width={1600}
-              height={1600}
-              fetchPriority="high"
-              draggable={false}
-              onError={() => setPosterFailed(true)}
-              // The poster is the scene's first frame, sized like the camera
-              // frames it (square, cropped at most 28% on wide stages). It
-              // stays opaque under the canvas while that fades in, then drops
-              // out, so the swap never ghosts.
+    <div className="robot-stage">
+      {lab.active && <div className="robot-spacer" aria-hidden="true" />}
+      <div
+        ref={lab.root}
+        className={lab.active ? 'robot-lab' : 'robot-standard'}
+        data-theme={lab.active ? 'dark' : undefined}
+        data-room={lab.active ? lab.room : undefined}
+        data-guiding={guiding || undefined}
+        role={lab.active ? 'dialog' : undefined}
+        aria-modal={lab.active || undefined}
+        aria-label={lab.active ? 'Spot interactive 3D demo' : undefined}
+      >
+        {lab.active && <LabHeader lab={lab} status={status} />}
+        <div className="robot-view">
+          <div role="img" aria-label={live ? LIVE_LABEL : STILL_LABEL} className="absolute inset-0">
+            {posterFailed ? null : (
+              <img
+                ref={stage.posterRef}
+                src={assetUrl(`img/hero/robot-${theme}.webp?v=3`)}
+                srcSet={posterSrcSet(theme)}
+                sizes={POSTER_SIZES}
+                alt=""
+                width={1600}
+                height={1600}
+                fetchPriority="high"
+                draggable={false}
+                onError={() => setPosterFailed(true)}
+                // The poster is the scene's first frame, sized like the camera
+                // frames it (square, cropped at most 28% on wide stages). It
+                // stays opaque under the canvas while that fades in, then drops
+                // out, so the swap never ghosts.
+                className={cn(
+                  'absolute left-1/2 top-1/2 size-[min(100cqw,138.9cqh)] max-w-none -translate-x-1/2 -translate-y-1/2 select-none transition-opacity duration-0',
+                  live && 'opacity-0 delay-300'
+                )}
+              />
+            )}
+            <div
+              ref={stage.hostRef}
               className={cn(
-                'absolute left-1/2 top-1/2 size-[min(100cqw,138.9cqh)] max-w-none -translate-x-1/2 -translate-y-1/2 select-none transition-opacity duration-0',
-                live && 'opacity-0 delay-300'
+                'absolute inset-0 opacity-0 transition-opacity duration-250 ease-out',
+                live && 'opacity-100'
               )}
             />
-          )}
-          <div
-            ref={stage.hostRef}
-            className={cn('absolute inset-0 opacity-0 transition-opacity duration-250 ease-out', live && 'opacity-100')}
-          />
-        </div>
+          </div>
 
-        {/* Grab handle that the scene keeps over the toy while it lies on the
+          {/* Grab handle that the scene keeps over the toy while it lies on the
             floor (shown and positioned by the scene). Only this small area
             blocks touch scrolling, so dragging the toy works on phones. */}
-        <div
-          ref={stage.handleRef}
-          aria-hidden="true"
-          className="absolute left-0 top-0 hidden size-11 cursor-grab touch-none rounded-full pointer-coarse:size-16"
-        />
+          <div
+            ref={stage.handleRef}
+            aria-hidden="true"
+            className="absolute left-0 top-0 hidden size-11 cursor-grab touch-none rounded-full pointer-coarse:size-16"
+          />
 
-        {/* Inset for the robot's camera: the canvas draws its view into this
+          {/* Inset for the robot's camera: the canvas draws its view into this
             rect and fades it in (opacity set by the scene) only during a
             fetch. Phones skip it; the stage is too short to share. */}
-        <div
-          ref={stage.frameRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-2 right-[var(--gutter)] h-[90px] w-[160px] opacity-0 transition-opacity duration-300 ease-linear max-sm:hidden lg:bottom-4 lg:right-[var(--bleed)] lg:h-[144px] lg:w-[256px]"
-        >
-          <div className="absolute inset-0 overflow-hidden rounded-lg ring-1 ring-inset ring-fg/10">
-            <div ref={stage.boxRef} className="absolute left-0 top-0 rounded-[3px] border border-accent opacity-0">
-              <span className="absolute left-0 top-0 rounded-br-[3px] bg-accent px-1 font-mono text-[9px] leading-[14px] text-accent-ink">
-                toy
-              </span>
-            </div>
-          </div>
-          {/* Below lg the robot fills the short stage and walks behind anything
-              above the inset, so the readout sits under it. */}
-          <p
-            ref={stage.hudRef}
-            className="absolute right-0 top-full mt-1 whitespace-nowrap font-mono text-[10px] leading-4 text-subtle lg:bottom-full lg:top-auto lg:mb-1.5 lg:mt-0 lg:text-[11px]"
+          <div
+            ref={stage.frameRef}
+            aria-hidden="true"
+            className="robot-feed pointer-events-none absolute top-6 right-[5%] h-[99px] w-[176px] opacity-0 transition-opacity duration-300 ease-linear max-lg:hidden xl:h-[117px] xl:w-[208px]"
           >
-            cam0 · simulated · idle
+            <div className="absolute inset-0 overflow-hidden rounded-lg ring-1 ring-inset ring-fg/10">
+              <div
+                ref={stage.boxRef}
+                className="absolute left-0 top-0 rounded-[3px] border border-accent opacity-0"
+              >
+                <span className="absolute left-0 top-0 rounded-br-[3px] bg-accent px-1 font-mono text-[9px] leading-[14px] text-accent-ink">
+                  toy
+                </span>
+              </div>
+            </div>
+            <p
+              ref={stage.hudRef}
+              className="absolute right-0 top-full mt-1 whitespace-nowrap font-mono text-[10px] leading-4 text-subtle lg:text-[11px]"
+            >
+              cam0 · simulated · idle
+            </p>
+          </div>
+
+          {guiding && (
+            <div
+              ref={stage.markerRef}
+              className="lab-marker"
+              data-detect={lab.step === 2 || undefined}
+              aria-hidden="true"
+            >
+              {lab.step === 2 && <i />}
+              <span>{['', 'Toy', 'Detection', 'Camera', 'Target'][lab.step]}</span>
+            </div>
+          )}
+          {live && !lab.active && <SpinHint hidden={busy || stage.touched} />}
+          <p className="sr-only" aria-live="polite">
+            {stage.message}
           </p>
         </div>
 
-        <p className="sr-only" aria-live="polite">
-          {stage.message}
-        </p>
-      </div>
-
-      {/* Always rendered, so the row's height is reserved from first paint
-          (no layout shift when the scene comes up); hidden until usable. */}
-      <div
-        ref={stage.controlsRef}
-        className={cn(
-          'mt-3 flex items-center gap-4 px-[var(--gutter)] transition-opacity duration-300 max-lg:min-h-11 sm:mt-5',
-          'lg:absolute lg:bottom-4 lg:left-0 lg:mt-0 lg:flex-col-reverse lg:items-start lg:gap-1.5 lg:px-0',
-          !(live || canRun) && 'invisible opacity-0'
+        {guiding && (
+          <Suspense
+            fallback={
+              <button className="lab-start" type="button" onClick={lab.finish}>
+                Cancel guide
+              </button>
+            }
+          >
+            <LabGuide lab={lab} stage={stage} />
+          </Suspense>
         )}
-      >
-        {canRun ? (
-          <Button variant="secondary" size="sm" onClick={stage.runDemo} className={TAP}>
-            Run demo
-          </Button>
-        ) : (
-          <>
-            <Button variant="secondary" size="sm" onClick={stage.throwToy} className={TAP}>
-              Throw a toy
-            </Button>
-            <p className={cn('text-[13px] leading-5 text-subtle transition-opacity duration-500', touched && 'opacity-0')}>
-              Drag the toy or <span className="pointer-coarse:hidden">click</span>
-              <span className="hidden pointer-coarse:inline">tap</span> the floor
-            </p>
-          </>
-        )}
+        <div
+          className="robot-nav"
+          hidden={guiding}
+          ref={stage.controlsRef}
+          role="group"
+          aria-label="Robot controls"
+        >
+          {stage.unavailable ? (
+            <a
+              className="inline-flex min-h-11 items-center gap-2 text-sm text-muted"
+              href="#experience"
+            >
+              <Box size={17} aria-hidden="true" /> My robotics work
+            </a>
+          ) : canRun ? (
+            <div className="robot-actions">
+              <button type="button" onClick={stage.runDemo}>
+                <Play size={16} fill="currentColor" aria-hidden="true" /> Play with the robot
+              </button>
+            </div>
+          ) : (
+            <div className="robot-actions" aria-busy={!live}>
+              {commands.map(({ label, icon, run, active }) => {
+                const Icon = icon;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={!live || (busy && label !== 'Fetch')}
+                    onClick={run}
+                    data-busy={active}
+                  >
+                    <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
+                    {label}
+                  </button>
+                );
+              })}
+              <span hidden={lab.active} className="robot-expand">
+                <span className="robot-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  ref={lab.expand}
+                  className="expand-action"
+                  disabled={!live}
+                  onClick={lab.enter}
+                  aria-haspopup="dialog"
+                  aria-label="Explore rooms in full-screen 3D view"
+                  title="Explore 3D rooms"
+                >
+                  <Expand size={16} aria-hidden="true" />
+                  <span>Explore</span>
+                </button>
+              </span>
+            </div>
+          )}
+          {lab.active && (
+            <button className="lab-start" type="button" ref={lab.start} onClick={() => lab.goTo(1)}>
+              <BookOpen size={17} aria-hidden="true" />
+              How I built it
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

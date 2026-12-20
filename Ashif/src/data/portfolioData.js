@@ -14,7 +14,7 @@ export const profile = {
   linkedin: 'https://www.linkedin.com/in/rohanamal',
   /** This site's source (public). */
   siteRepo: 'https://github.com/rohanmalhotra0/rohanWebsite',
-  resumeUrl: assetUrl('Rohan_Malhotra_Resume.pdf'),
+  resumeUrl: assetUrl('Rohan_Malhotra_Resume.pdf?v=3'),
   headline: 'Applied AI, quantitative systems, and robotics.',
   /** Hero line: leads with the IBM robotics and Kalshi work, in past tense. */
   intro:
@@ -331,10 +331,10 @@ export const projects = [
     category: 'AI & robotics',
     year: '2026',
     description:
-      'At IBM, I trained the vision system that helps a Boston Dynamics Spot robot find and retrieve objects in real time.',
+      'I built the real-world version of this site’s fetch demo at IBM. A Boston Dynamics Spot used my vision system to find a toy, walk over and pick it up.',
     longDescription:
-      'I labeled the data, trained and tested the model, connected it to the robot, and helped turn it into a live retrieval demo.',
-    imageUrl: assetUrl('img/projects/spot-vision.webp'),
+      'I trained YOLO11 on 898 hand-labeled images, connected it to Spot’s cameras and SDK, and demonstrated the working system at IBM DevCon.',
+    imageUrl: assetUrl('img/projects/spot-vision.webp?v=3'),
     imageAlt: 'Render of a Spot-style quadruped robot with an arm, from the 3D demo on this site',
     repoUrl: 'https://github.com/rohanmalhotra0',
     tags: ['YOLO11', 'OpenCV', 'Spot SDK', 'gRPC'],
@@ -361,7 +361,6 @@ export const projects = [
       'I built a hands-free mouse that follows a colored sticker through a webcam, making basic computer control more accessible.',
     imageUrl: assetUrl('img/projects/greensticker.webp'),
     imageAlt: 'GreenSticker computer-vision accessibility interface',
-    liveUrl: 'https://greensticker.us',
     repoUrl: 'https://github.com/rohanmalhotra0/greenSticker2',
     tags: ['Python', 'Computer Vision', 'Accessibility'],
   },
@@ -570,8 +569,8 @@ export const skillGroups = [
 
 /** Page sections in order; drives the navbar, command palette, and footer. */
 export const sections = [
-  { id: 'experience', label: 'Experience' },
   { id: 'projects', label: 'Projects' },
+  { id: 'experience', label: 'Experience' },
   { id: 'research', label: 'Research' },
   { id: 'about', label: 'About' },
   { id: 'education', label: 'Education' },

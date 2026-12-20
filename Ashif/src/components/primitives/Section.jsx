@@ -6,7 +6,7 @@ export function Section({ id, className, children, ...props }) {
   return (
     <section
       id={id}
-      className={cn('relative border-t border-line py-20 sm:py-28', className)}
+      className={cn('relative border-t border-line py-14 sm:py-20', className)}
       {...props}
     >
       {children}
@@ -24,21 +24,12 @@ export function Container({ className, children }) {
  */
 export function SectionHeader({ title, description, aside, className }) {
   return (
-    <Reveal
-      className={cn(
-        'grid gap-5 md:grid-cols-12 md:items-end md:gap-8',
-        className
-      )}
-    >
-      <h2 className="type-heading text-[2.5rem] text-fg sm:text-6xl md:col-span-7">
-        {title}
-      </h2>
+    <Reveal className={cn('grid gap-5 md:grid-cols-12 md:items-end md:gap-8', className)}>
+      <h2 className="type-heading text-4xl text-fg sm:text-5xl md:col-span-7">{title}</h2>
       {description || aside ? (
         <div className="md:col-span-5 md:pb-1.5">
           {description ? (
-            <p className="max-w-md text-pretty text-base leading-7 text-muted">
-              {description}
-            </p>
+            <p className="max-w-md text-pretty text-base leading-7 text-muted">{description}</p>
           ) : null}
           {aside}
         </div>

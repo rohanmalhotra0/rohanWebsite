@@ -1,57 +1,25 @@
-import { Fragment } from 'react';
-import { education, profile, skillGroups } from '@/data/portfolioData';
-import {
-  contactLines,
-  displayUrl,
-  educationNote,
-  resumePapers,
-  resumeProjects,
-  resumeRoles,
-} from './resumeData';
+import { education, profile } from '@/data/portfolioData';
+import { contacts, employers, publications, resumeProjects, skills } from './resumeData';
 
-/** Text link on paper. Web links open in a new tab; mailto stays put. */
-function PaperLink({ href, className = '', children }) {
-  const newTab = !href.startsWith('mailto:');
+function Link({ href, children }) {
+  if (!href) return children;
+  const external = href.startsWith('https:');
   return (
     <a
       href={href}
-      className={`rv-link ${className}`}
-      target={newTab ? '_blank' : undefined}
-      rel={newTab ? 'noreferrer' : undefined}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noreferrer' : undefined}
     >
       {children}
     </a>
   );
 }
 
-/** A middle dot between facts on one line; silent for screen readers. */
-function Sep() {
+function Row({ right, children, italic = false }) {
   return (
-    <span className="rv-sep" aria-hidden="true">
-      {' · '}
-    </span>
-  );
-}
-
-/**
- * A trailing fact and the dot before it, kept together so a line never ends
- * on a dot. On phones each tail takes its own line and drops the dot.
- */
-function Tail({ className = '', children }) {
-  return (
-    <span className={`rv-tail ${className}`}>
-      <Sep />
+    <div className={italic ? 'rv-row rv-sub' : 'rv-row'}>
       {children}
-    </span>
-  );
-}
-
-/** A line with its main content on the left and a date or place on the right. */
-function Row({ meta, children }) {
-  return (
-    <div className="rv-row">
-      {children}
-      {meta ? <span className="rv-meta">{meta}</span> : null}
+      <span className="rv-meta">{right}</span>
     </div>
   );
 }
@@ -59,41 +27,37 @@ function Row({ meta, children }) {
 function Section({ id, title, children }) {
   return (
     <section className="rv-section" aria-labelledby={id}>
-      <div className="rv-section-grid">
-        <h2 id={id} className="rv-section-title type-heading">
-          {title}
-        </h2>
-        <div className="rv-section-body">{children}</div>
-      </div>
+      <h2 id={id}>{title}</h2>
+      {children}
     </section>
   );
 }
 
-/**
- * The name and headline on the left; two contact lines on the right, each
- * sharing a baseline with its neighbour (a grid with two baseline rows).
- */
 function Header() {
   return (
     <header className="rv-head">
-      <h1 id="rv-name" className="rv-name type-display">
-        {profile.name}
-      </h1>
-      <p className="rv-headline">{profile.headline}</p>
-      {contactLines.map((line, index) => (
-        <p key={index} className="rv-contact">
-          {line.map((item, i) => (
-            <span key={item.label} className="rv-contact-item">
-              {i > 0 ? <Sep /> : null}
-              {item.href ? (
-                <PaperLink href={item.href}>{item.label}</PaperLink>
+      <h1 id="rv-name">{profile.name}</h1>
+      <p className="rv-contact">
+        {contacts.map(({ label, href, mobile }, index) => (
+          <span key={label}>
+            {index > 0 && (
+              <span className="rv-pipe" aria-hidden="true">
+                {' | '}
+              </span>
+            )}
+            <Link href={href}>
+              {mobile ? (
+                <>
+                  <span className="rv-full">{label}</span>
+                  <span className="rv-short">{mobile}</span>
+                </>
               ) : (
-                item.label
+                label
               )}
-            </span>
-          ))}
-        </p>
-      ))}
+            </Link>
+          </span>
+        ))}
+      </p>
     </header>
   );
 }
@@ -102,27 +66,20 @@ function EducationSection() {
   return (
     <Section id="rv-education" title="Education">
       <div className="rv-entry">
-        <Row meta={education.dates}>
-          <h3 className="rv-heading">
-            <span className="rv-strong">{education.school}</span>
-            <span className="rv-note rv-college">
-              <span className="rv-college-comma">, </span>
-              {education.college}
-            </span>
+        <Row right={education.location}>
+          <h3>
+            {education.school}, {education.college}
           </h3>
         </Row>
-        <Row meta={education.location}>
-          <p className="rv-sub">
-            {education.degree}, {education.minor}
-            <Tail>
-              GPA {education.gpa} / {education.gpaScale}
-            </Tail>
-          </p>
+        <Row right={`Expected ${profile.graduation}`} italic>
+          <p>B.A. in Mathematics and Computer Science (Double Major)</p>
         </Row>
-        <p className="rv-text">
-          {educationNote}{' '}
-          <span className="rv-key">Graduate course:</span>{' '}
-          {education.graduateCourse.title}
+        <p className="rv-school-details">
+          <strong>
+            GPA {education.gpa}/{education.gpaScale}
+          </strong>
+          <span>Accelerated three-year degree</span>
+          <span>Graduate course in {education.graduateCourse.title}</span>
         </p>
       </div>
     </Section>
@@ -132,63 +89,30 @@ function EducationSection() {
 function ExperienceSection() {
   return (
     <Section id="rv-experience" title="Experience">
-      {resumeRoles.map((job) => (
-        <div key={`${job.company}-${job.role}`} className="rv-entry">
-          <Row meta={job.date}>
-            <h3 className="rv-heading">
-              <span className="rv-strong">{job.company}</span>
-              <Tail>{job.role}</Tail>
-              {job.place ? <Tail className="rv-note">{job.place}</Tail> : null}
-            </h3>
+      {employers.map(({ company, location, roles }) => (
+        <div className="rv-entry" key={company}>
+          <Row right={location}>
+            <h3>{company}</h3>
           </Row>
-          {job.highlights.length ? (
-            <ul className="rv-bullets">
-              {job.highlights.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ))}
-    </Section>
-  );
-}
-
-/** Authors as printed, with Rohan's name set apart. */
-function Byline({ authors }) {
-  return authors.map((name, index) => (
-    <Fragment key={name}>
-      {index > 0 ? ', ' : null}
-      {name === profile.name ? <span className="rv-me">{name}</span> : name}
-    </Fragment>
-  ));
-}
-
-function ResearchSection() {
-  return (
-    <Section id="rv-research" title="Research">
-      {resumePapers.map((paper) => (
-        <div key={paper.title} className="rv-entry">
-          <Row meta={paper.year}>
-            <h3 className="rv-heading rv-strong">
-              {paper.href ? (
-                <PaperLink href={paper.href}>{paper.title}</PaperLink>
-              ) : (
-                paper.title
-              )}
-            </h3>
-          </Row>
-          <p className="rv-byline">
-            <Byline authors={paper.authors} />
-            {paper.venue ? <Tail>{paper.venue}</Tail> : null}
-            {paper.record ? (
-              <Tail>
-                <PaperLink href={paper.record}>
-                  {displayUrl(paper.record)}
-                </PaperLink>
-              </Tail>
-            ) : null}
-          </p>
+          {roles.map(({ role, date, bullets }) => (
+            <div key={role} className="rv-role">
+              <Row right={date} italic>
+                <h4>{role}</h4>
+              </Row>
+              <ul>
+                {bullets.map((bullet) => {
+                  const [text, result, rest] = bullet.split('**');
+                  return (
+                    <li key={text}>
+                      {text}
+                      {result && <strong>{result}</strong>}
+                      {rest}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
       ))}
     </Section>
@@ -198,24 +122,36 @@ function ResearchSection() {
 function ProjectsSection() {
   return (
     <Section id="rv-projects" title="Projects">
-      {resumeProjects.map((project) => (
-        <div key={project.slug} className="rv-entry">
-          <Row meta={project.year}>
-            <div className="rv-heading">
-              <h3 className="rv-strong rv-inline">{project.title}</h3>
-              {project.link ? (
-                <Tail className="rv-note rv-small">
-                  <PaperLink href={project.link}>
-                    {displayUrl(project.link)}
-                  </PaperLink>
-                </Tail>
-              ) : null}
-              {project.tags.length ? (
-                <Tail className="rv-note rv-small">{project.tags.join(', ')}</Tail>
-              ) : null}
-            </div>
+      {resumeProjects.map(({ title, stack, date, link, bullet }) => (
+        <div key={title} className="rv-entry">
+          <Row right={date}>
+            <h3>
+              <Link href={link}>{title}</Link>
+              <span className="rv-stack">{stack}</span>
+            </h3>
           </Row>
-          <p className="rv-text">{project.line}</p>
+          <ul>
+            <li>{bullet}</li>
+          </ul>
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+function PublicationsSection() {
+  return (
+    <Section id="rv-publications" title="Publications">
+      {publications.map(({ title, year, externalUrl, authors, venue }) => (
+        <div key={title} className="rv-entry">
+          <Row right={year}>
+            <h3>
+              <Link href={externalUrl}>{title}</Link>
+              <span className="rv-stack">
+                {authors}, {venue}
+              </span>
+            </h3>
+          </Row>
         </div>
       ))}
     </Section>
@@ -224,12 +160,11 @@ function ProjectsSection() {
 
 function SkillsSection() {
   return (
-    <Section id="rv-skills" title="Skills">
-      <dl className="rv-facts">
-        {skillGroups.map((group) => (
-          <div key={group.label}>
-            <dt>{group.label}</dt>
-            <dd>{group.items.join(', ')}</dd>
+    <Section id="rv-skills" title="Technical Skills">
+      <dl className="rv-entry">
+        {skills.map(([label, items]) => (
+          <div key={label}>
+            <dt>{label}</dt> <dd>{items}</dd>
           </div>
         ))}
       </dl>
@@ -237,15 +172,14 @@ function SkillsSection() {
   );
 }
 
-/** The document: always white, one US Letter page. */
 export default function ResumePaper() {
   return (
     <article className="rv-paper" aria-labelledby="rv-name">
       <Header />
       <EducationSection />
       <ExperienceSection />
-      <ResearchSection />
       <ProjectsSection />
+      <PublicationsSection />
       <SkillsSection />
     </article>
   );

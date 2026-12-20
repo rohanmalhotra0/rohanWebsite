@@ -1,5 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#141414"/>
-  <path fill="#f3f2ee" fill-rule="evenodd" d="M6 6H18.5C22.8 6 25.5 8 25.5 10.8C25.5 13.3 23.7 15.1 21.1 15.6L26 22H19L14.6 16H12V22H6ZM12 10H17.6C18.9 10 19.6 10.9 19.6 12C19.6 13.1 18.9 14 17.6 14H12Z"/>
-  <rect x="6" y="24" width="20" height="2" fill="#ff5b14"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="blue" x2="0" y2="1">
+      <stop stop-color="#397aff"/><stop offset="1" stop-color="#123ee9"/>
+    </linearGradient>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#c9d8ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#blue)"/>
+  <rect x="6" y="12" width="52" height="39" rx="14" fill="url(#shell)"/>
+  <rect x="9" y="18" width="46" height="31" rx="11" fill="#071021"/>
+  <path stroke="#75defe" stroke-width="4.5" d="M26.5 33.5a4.75 6 0 1 1-9.5 0 4.75 6 0 1 1 9.5 0zm21 0a4.75 6 0 1 1-9.5 0 4.75 6 0 1 1 9.5 0z"/>
+  <path d="M27 53h10" stroke="#a0cdff" stroke-width="2" stroke-linecap="round"/>
 </svg>

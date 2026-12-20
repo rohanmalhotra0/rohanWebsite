@@ -2,22 +2,22 @@
 // files so React Fast Refresh keeps working.
 import { projects } from '@/data/portfolioData';
 
-export const EASE = [0.16, 1, 0.3, 1];
-
-/** Layout transition for the image flying between a featured card and the viewer. */
-export const FLIGHT = { layout: { type: 'spring', visualDuration: 0.45, bounce: 0 } };
-
-/** Layout changes that happen behind the viewer's scrim must not animate. */
-export const INSTANT = { layout: { type: false, delay: 0 } };
-
-export const featuredProjects = projects.filter((project) => project.featured);
-
-/** Archive rows shown before "Show all". Only collapse when it hides 3 or more. */
-export const ARCHIVE_ROWS = 10;
-export const archiveCollapses = (count) => count > ARCHIVE_ROWS + 2;
+// Lead with robotics and visualization, followed by tools for learning and work.
+const order = [
+  'spot-vision',
+  'refrax',
+  'epm-wizard',
+  'casen',
+  'nightshift',
+  'epm-interactive-guide',
+];
+const rank = (slug) => (order.includes(slug) ? order.indexOf(slug) : order.length);
+export const featuredProjects = projects
+  .filter((project) => project.featured)
+  .sort((a, b) => rank(a.slug) - rank(b.slug));
 
 // Natural pixel sizes of the covers in public/img/projects, keyed by file name.
-// They reserve each image's box before it loads and keep small covers small.
+// They reserve each image's box before it loads.
 const IMAGE_SIZES = {
   'autism-research': [1400, 1057],
   casen: [1265, 712],
@@ -31,29 +31,19 @@ const IMAGE_SIZES = {
   'spot-vision': [1320, 825],
 };
 
-/** `{ width, height, small }`; small covers are shown at their natural size. */
 export function imageSize(project) {
   const file = String(project.imageUrl || '')
+    .split(/[?#]/)[0]
     .split('/')
     .pop()
     .replace(/\.\w+$/, '');
   const [width, height] = IMAGE_SIZES[file] ?? [1200, 750];
-  return { width, height, small: width < 600 };
+  return { width, height };
 }
 
-// Where to anchor each featured cover inside its 16:10 crop.
-const FOCAL_POINTS = {
-  'epm-wizard': '0% 50%',
-  nightshift: '30% 50%',
-};
-
-export const focalPoint = (project) => FOCAL_POINTS[project.slug] ?? '50% 50%';
-
-/** Shared layoutId for a featured cover and the viewer image it flies into. */
-export const mediaLayoutId = (slug) => `project-media-${slug}`;
-
 /** "AI & systems · 2026", or just the category when the year is unknown. */
-export const projectMeta = (project) => [project.category, project.year].filter(Boolean).join(' · ');
+export const projectMeta = (project) =>
+  [project.category, project.year].filter(Boolean).join(' · ');
 
 // A repoUrl that points at a GitHub profile rather than a repository is not a
 // project's source, so it is not shown as one.
@@ -76,10 +66,15 @@ const normalize = (text) =>
     .toLowerCase();
 
 const searchText = new Map(
-  projects.map((p) => [p.slug, normalize([p.title, p.description, ...(p.tags || [])].join(' '))])
+  projects.map((p) => [
+    p.slug,
+    normalize(
+      [p.title, p.description, p.longDescription, p.category, p.year, ...(p.tags || [])].join(' ')
+    ),
+  ])
 );
 
-/** True when every word of `query` appears in the title, tags, or description. */
+/** True when every word of `query` appears in the project details. */
 export function matchesQuery(project, query) {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
@@ -122,3 +117,7 @@ export function slugFromHash(hash) {
   const match = HASH.exec(hash || '');
   return match && findProject(match[1]) ? match[1] : null;
 }
+
+// A modified click on a project link still opens a tab or window as usual.
+export const shouldOpenHere = (event) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;

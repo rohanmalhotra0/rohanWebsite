@@ -8,6 +8,9 @@ import App from './App.jsx';
 // are gone. Reload once to pick up the new build; the timestamp stops a reload
 // loop when the network itself is down.
 window.addEventListener('vite:preloadError', (event) => {
+  // Rooms and the guide handle failed imports locally. Keep the current
+  // scene running and let the import reject so its own fallback can render.
+  if (document.querySelector('.robot-lab')) return;
   try {
     const last = Number(sessionStorage.getItem('rm-chunk-reload') || 0);
     if (Date.now() - last < 10_000) return;

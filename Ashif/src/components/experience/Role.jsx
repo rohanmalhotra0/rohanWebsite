@@ -1,91 +1,52 @@
+import { ChevronDown } from 'lucide-react';
 import { TechList } from '@/components/primitives/Tag';
-import { cn } from '@/lib/utils';
 import CompanyLogo from './CompanyLogo';
-import Highlights from './Highlights';
-import { visibleHighlights } from './timeline';
 
-/**
- * Dates and location: one line on phones, two lines from md up, where the
- * first is baseline-aligned with the role title beside it.
- */
-export function RoleMeta({ date, location, className }) {
-  if (!date && !location) return null;
-
+export default function Role({ role }) {
   return (
-    <p className={cn('text-sm leading-5 text-subtle', className)}>
-      {date ? <span className="md:block">{date}</span> : null}
-      {date && location ? (
-        <>
-          <span className="sr-only">, </span>
-          <span aria-hidden="true" className="md:hidden">
-            {' · '}
-          </span>
-        </>
-      ) : null}
-      {/* Nudged so its baseline meets the company line's. */}
-      {location ? <span className="md:mt-[2px] md:block">{location}</span> : null}
-    </p>
-  );
-}
-
-/** The company, spoken with a role heading that doesn't already name it. */
-export function SrCompany({ company }) {
-  return <span className="sr-only">, {company}</span>;
-}
-
-/**
- * Logo tile beside a two-line title block. The tile is positioned out of flow
- * so the block's first baseline is the title's, which the meta column aligns to.
- * When the second line is the company, screen readers get it inside the heading
- * ("Quantitative Developer, Kalshi") instead of hearing it twice.
- */
-export function RoleHeader({ company, imageUrl, title, subtitle, className }) {
-  const companyLine = subtitle === company;
-
-  return (
-    <header
-      className={cn(
-        'relative flex min-h-10 flex-col justify-center',
-        imageUrl && 'pl-[3.25rem]',
-        className
-      )}
-    >
-      {imageUrl ? (
+    <details className="group">
+      <summary className="grid cursor-pointer list-none grid-cols-[auto_1fr_auto] items-center gap-x-3 py-5 sm:gap-x-5 sm:py-6 md:grid-cols-[auto_1fr_1.3fr_auto_auto] [&::-webkit-details-marker]:hidden">
         <CompanyLogo
-          company={company}
-          src={imageUrl}
-          className="absolute left-0 top-1/2 -translate-y-1/2"
+          company={role.company}
+          src={role.imageUrl}
+          className="row-span-3 size-11 rounded-[13px] md:row-span-1 md:size-12"
         />
-      ) : null}
-      <h3 className="type-heading text-balance text-xl leading-[1.625rem] text-fg sm:text-[1.375rem]">
-        {title}
-        {companyLine ? <SrCompany company={company} /> : null}
-      </h3>
-      {subtitle ? (
-        <p aria-hidden={companyLine || undefined} className="text-[15px] leading-6 text-muted">
-          {subtitle}
-        </p>
-      ) : null}
-    </header>
-  );
-}
-
-/** Summary, highlights, and tools for one role. */
-export function RoleBody({ role, className }) {
-  return (
-    <div className={className}>
-      {role.summary ? (
-        <p className="mt-5 max-w-[38rem] text-pretty text-base leading-[1.625rem] text-muted">
-          {role.summary}
-        </p>
-      ) : null}
-      <Highlights
-        items={role.highlights}
-        visible={visibleHighlights(role.index, role.highlights?.length ?? 0)}
-        label={`${role.role} at ${role.company}`}
-        className="mt-4"
-      />
-      <TechList items={role.tags} className="mt-5" />
-    </div>
+        <h3 className="text-lg leading-tight font-semibold tracking-[-0.03em] text-balance transition-colors group-open:text-accent-strong group-hover:text-accent-strong sm:text-xl">
+          {role.company}
+        </h3>
+        <span className="col-start-2 mt-1 text-[15px] leading-snug text-balance text-muted md:col-start-auto md:mt-0 md:text-base">
+          {role.role}
+        </span>
+        <span className="col-start-2 mt-1 text-[13px] text-subtle md:col-start-auto md:mt-0 md:text-right md:text-sm">
+          {role.date}
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className="col-start-3 row-span-3 row-start-1 size-5 text-subtle transition-transform duration-200 group-open:rotate-180 md:col-start-auto md:row-span-1 md:row-start-auto md:ml-4"
+        />
+      </summary>
+      <div className="grid gap-4 pb-7 md:ml-[4.25rem] md:grid-cols-[1fr_2fr] md:gap-8 md:pb-9">
+        <div>
+          <p className="text-sm text-subtle">{role.location}</p>
+          {role.metric && (
+            <p className="mt-4 max-w-xs text-sm text-pretty text-muted">
+              <strong className="type-heading mb-1 block text-[1.625rem] text-accent-strong">
+                {role.metric.value}
+              </strong>
+              {role.metric.label}
+            </p>
+          )}
+        </div>
+        <div className="max-w-[42rem]">
+          <p className="text-base leading-relaxed text-pretty">{role.summary}</p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-pretty text-muted marker:text-line-strong">
+            {role.highlights.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+          <TechList className="mt-4" items={role.tags} />
+        </div>
+      </div>
+    </details>
   );
 }

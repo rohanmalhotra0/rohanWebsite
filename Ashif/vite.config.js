@@ -9,7 +9,7 @@ const __dirname = path.dirname(__filename);
 
 // The hero name and body copy are the first things painted. Preload their
 // Latin font files so text doesn't wait for CSS discovery.
-const PRELOAD_FONTS = /assets\/(hubot-(display|heading)-latin|mona-sans-latin-wght-normal)-[\w-]+\.woff2$/;
+const PRELOAD_FONTS = /assets\/mona-sans-latin-wght-normal-[\w-]+\.woff2$/;
 
 function preloadFonts() {
   return {
@@ -56,7 +56,10 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react';
-          if (/[\\/]node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) return 'motion';
+          // The scene loads both only after first paint. Keep engine code
+          // cacheable when just the robot geometry or its controls change.
+          if (id.endsWith('/three/build/three.core.js')) return 'three-core';
+          if (id.includes('/three/')) return 'three-renderer';
           return undefined;
         },
       },

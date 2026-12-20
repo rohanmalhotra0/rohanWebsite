@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path stroke="#22304d" stroke-width=".85" d="M0 40V0h40"/>
+    </pattern>
+    <path id="wave" d="M-160 250C-96 250-33 210 15 210c86 0 95 104 162 104C270 314 251 76 358 76c86 0 77 153 161 153 65 0 99-83 197-80"/>
+    <g id="four">
+      <use href="#wave"/>
+      <use href="#wave" transform="translate(3 -3.5) skewY(.36)"/>
+      <use href="#wave" transform="translate(6 -7) skewY(.72)"/>
+      <use href="#wave" transform="translate(9 -10.5) skewY(1.08)"/>
+    </g>
+    <g id="eight">
+      <use href="#four"/>
+      <use href="#four" transform="translate(12 -14) skewY(1.44)"/>
+    </g>
+  </defs>
+  <path fill="#080f23" d="M0 0h640v400H0z"/>
+  <path fill="url(#grid)" d="M0 0h640v400H0z"/>
+  <g transform="translate(-54 62) rotate(-6 320 200)" stroke-width="1.6">
+    <use href="#eight" stroke="#1a48ec"/>
+    <use href="#eight" stroke="#235af9" transform="translate(24 -28) skewY(2.88)"/>
+    <use href="#eight" stroke="#297aff" transform="translate(48 -56) skewY(5.76)"/>
+    <use href="#eight" stroke="#3895ff" transform="translate(72 -84) skewY(8.64)"/>
+    <use href="#eight" stroke="#53b1ff" transform="translate(96 -112) skewY(11.52)"/>
+    <use href="#eight" stroke="#73d4ff" transform="translate(120 -140) skewY(14.4)"/>
+    <use href="#eight" stroke="#a5e9ff" transform="translate(144 -168) skewY(17.28)"/>
+  </g>
+  <path d="M28 372H612M28 28V372" stroke="#7487a5"/>
+  <path d="M108 368v8m80-8v8m80-8v8m80-8v8m80-8v8m80-8v8m80-8v8M24 52h8m-8 80h8m-8 80h8m-8 80h8" stroke="#a7b6ce"/>
+</svg>

@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef } from 'react';
-import { cn } from '@/lib/utils';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useRohanGPTChat } from '@/services/rohangptService';
+import useMediaQuery from '@/hooks/useMediaQuery';
 import { AssistantMessage, Greeting, TypingIndicator, UserMessage } from './ChatMessage';
 import Composer from './Composer';
 import { GREETING } from './prompts';
@@ -7,19 +8,27 @@ import SuggestionList from './SuggestionList';
 import useStickToBottom from './useStickToBottom';
 import { TYPEWRITER_CSS } from './useTypewriter';
 
-const TITLE_ID = 'rohangpt-conversation-title';
-
-/** The conversation panel: header, scrolling messages, and the question box. */
-export default function ChatPanel({ chat, inputRef, panelRef, onAsk, finePointer }) {
-  const { messages, loading, error, sendMessage, retry, reset } = chat;
+export default function ChatPanel({ request }) {
+  const { messages, loading, error, sendMessage, retry, reset } = useRohanGPTChat();
+  const inputRef = useRef(null);
   const scrollRef = useRef(null);
   const contentRef = useRef(null);
+  const finePointer = useMediaQuery('(pointer: fine)');
   const hasMessages = messages.length > 0;
   const { scrollToBottom, revealReply } = useStickToBottom(scrollRef, contentRef, hasMessages);
   const last = messages[messages.length - 1];
 
-  // A new question always jumps to the bottom; a new reply is shown from its
-  // start; an empty conversation reads from the top.
+  // One prompt per explicit open. On phones the keyboard stays out of the
+  // way so suggested questions and replies are immediately readable.
+  useEffect(() => {
+    if (!request) return;
+    const frame = requestAnimationFrame(() => {
+      if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus({ preventScroll: true });
+      if (request.prompt) sendMessage(request.prompt);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [request, sendMessage]);
+
   useLayoutEffect(() => {
     if (!last) {
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -31,49 +40,35 @@ export default function ChatPanel({ chat, inputRef, panelRef, onAsk, finePointer
 
   const clear = () => {
     reset();
-    // The Clear button goes away with the messages, so move focus somewhere
-    // useful. On touch screens, focusing the input would open the keyboard.
     (finePointer ? inputRef.current : scrollRef.current)?.focus({ preventScroll: true });
   };
 
   return (
-    <div
-      ref={panelRef}
-      className={cn(
-        'flex flex-col overflow-hidden rounded-xl border border-line bg-surface',
-        // Empty, the panel is only as tall as its greeting and question box;
-        // it takes its scrolling height once the conversation starts.
-        hasMessages
-          ? 'h-[70svh] max-h-[640px] min-h-[440px] lg:h-[560px] lg:max-h-none'
-          : 'lg:min-h-[17.5rem]'
-      )}
-    >
+    <>
       <style href="rohangpt-typewriter" precedence="default">
         {TYPEWRITER_CSS}
       </style>
-
-      <h3 id={TITLE_ID} className="sr-only">
-        Conversation
-      </h3>
-
       <div
         ref={scrollRef}
         role="region"
-        aria-labelledby={TITLE_ID}
+        aria-label="Conversation"
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--line-strong)_transparent] [scrollbar-width:thin] focus-visible:outline-offset-[-2px] lg:overscroll-contain"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-color:var(--line-strong)_transparent] [scrollbar-width:thin] focus-visible:outline-offset-[-2px]"
       >
-        <div ref={contentRef} className="flex min-h-full flex-col justify-end p-4 sm:px-5 sm:py-5">
-          <Greeting>{GREETING}</Greeting>
-          {hasMessages ? null : (
-            <SuggestionList onAsk={onAsk} compact className="mt-3 lg:hidden" />
+        <div ref={contentRef} className="flex min-h-full flex-col px-5 py-5 sm:px-6">
+          {!hasMessages && (
+            <>
+              <Greeting>{GREETING}</Greeting>
+              <SuggestionList
+                onAsk={(prompt) => {
+                  sendMessage(prompt);
+                  (finePointer ? inputRef.current : scrollRef.current)?.focus({ preventScroll: true });
+                }}
+                className="mt-5"
+              />
+            </>
           )}
-          <div
-            role="log"
-            aria-live="polite"
-            aria-label="Messages"
-            className="mt-7 flex flex-col empty:mt-0"
-          >
+          <div role="log" aria-live="polite" aria-label="Messages" className="flex flex-col">
             {messages.map((message) =>
               message.role === 'user' ? (
                 <UserMessage key={message.id} message={message} />
@@ -81,7 +76,7 @@ export default function ChatPanel({ chat, inputRef, panelRef, onAsk, finePointer
                 <AssistantMessage key={message.id} message={message} />
               )
             )}
-            {loading ? <TypingIndicator /> : null}
+            {loading && <TypingIndicator />}
           </div>
         </div>
       </div>
@@ -94,6 +89,6 @@ export default function ChatPanel({ chat, inputRef, panelRef, onAsk, finePointer
         onRetry={retry}
         onClear={hasMessages ? clear : null}
       />
-    </div>
+    </>
   );
 }

@@ -27,7 +27,7 @@ export default function EmailLine({ className }) {
             The 0.22em offset clears descenders, so skip-ink never cuts the line. */}
         <a
           href={`mailto:${profile.email}`}
-          className="type-heading -my-3.5 min-w-0 py-3.5 text-[length:clamp(1rem,6cqi,2.75rem)] leading-[1.1] text-fg underline decoration-line-strong decoration-[length:0.05em] underline-offset-[0.22em] transition-[text-decoration-color] duration-150 [overflow-wrap:anywhere] hover:decoration-accent sm:text-[length:clamp(1.125rem,6.6cqi,2.75rem)]"
+          className="type-heading min-w-0 py-2 text-[length:clamp(1rem,6.85cqi,2rem)] leading-[1.1] text-fg underline decoration-line-strong decoration-[length:0.05em] underline-offset-[0.22em] transition-[text-decoration-color] duration-150 [overflow-wrap:anywhere] hover:decoration-accent"
         >
           {profile.email}
         </a>
@@ -40,7 +40,7 @@ export default function EmailLine({ className }) {
         >
           <span
             aria-hidden="true"
-            className="col-start-1 row-start-1 size-9 rounded-lg border border-line-strong transition-colors duration-150 group-hover:bg-fg/[0.05] group-focus-visible:outline-2 group-focus-visible:outline-offset-3 group-focus-visible:outline-accent-strong sm:size-11"
+            className="col-start-1 row-start-1 size-9 rounded-full border border-line bg-surface shadow-[var(--raised)] transition-colors duration-150 group-hover:bg-fg/[0.05] group-focus-visible:outline-2 group-focus-visible:outline-offset-3 group-focus-visible:outline-accent-strong sm:size-11"
           />
           <Copy
             aria-hidden="true"

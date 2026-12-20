@@ -1,55 +1,50 @@
-import { motion } from 'motion/react';
-import useMediaQuery from '@/hooks/useMediaQuery';
+import { useEffect, useRef } from 'react';
 
-const EASE = [0.16, 1, 0.3, 1];
-
-/**
- * Fades and lifts its children into view once, when scrolled to.
- * Stagger siblings with `delay={index * 0.05}`.
- */
-export default function Reveal({
-  as = 'div',
-  delay = 0,
-  y = 14,
-  amount = 0.15,
-  className,
-  children,
-  ...rest
-}) {
-  // Our own media query instead of motion's useReducedMotion, which logs a
-  // dev warning for every reduced-motion visitor.
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const Component = motion[as] ?? motion.div;
-
-  // data-reveal lets print styles show content that hasn't scrolled into view.
-  if (reduceMotion) {
-    // Snap to visible: this also covers reduced motion switching on after an
-    // element mounted hidden and before it was revealed.
-    return (
-      <Component
-        data-reveal=""
-        initial={false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0 }}
-        className={className}
-        {...rest}
-      >
-        {children}
-      </Component>
+// Keep SSR and keyboard navigation instantly readable. Animate only elements
+// below the initial viewport, and start just before they scroll into view.
+export default function Reveal({ as = 'div', delay = 0, y = 10, children, ...props }) {
+  const Element = as;
+  const ref = useRef(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (
+      !node ||
+      !window.IntersectionObserver ||
+      !node.animate ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      node.getBoundingClientRect().top < window.innerHeight
+    )
+      return;
+    let animation;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        if (node.matches(':focus-within')) return;
+        animation = node.animate(
+          [
+            { opacity: 0.68, transform: `translateY(${y}px)` },
+            { opacity: 1, transform: 'none' },
+          ],
+          {
+            duration: 320,
+            delay: delay * 1000,
+            easing: 'cubic-bezier(.2,.7,.1,1)',
+            fill: 'backwards',
+          }
+        );
+      },
+      { rootMargin: '36px' }
     );
-  }
-
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      animation?.cancel();
+    };
+  }, [delay, y]);
   return (
-    <Component
-      data-reveal=""
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount }}
-      transition={{ duration: 0.6, delay, ease: EASE }}
-      className={className}
-      {...rest}
-    >
+    <Element ref={ref} data-reveal="" {...props}>
       {children}
-    </Component>
+    </Element>
   );
 }

@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { Container, Section, SectionHeader } from '@/components/primitives/Section';
 import { projects } from '@/data/portfolioData';
+import { cn } from '@/lib/utils';
 import FeaturedWork from './FeaturedWork';
 import ProjectArchive from './ProjectArchive';
 import { featuredProjects } from './projectData';
@@ -9,74 +10,83 @@ import { lazyViewer } from './viewerLoader';
 
 const ProjectViewer = lazy(lazyViewer);
 
-const DESCRIPTION = `${projects.length} projects, from internship work to small tools I built for myself.`;
+function ViewSwitch({ archive, setArchive }) {
+  return (
+    <div
+      role="group"
+      aria-label="Project view"
+      className="inline-flex rounded-full bg-fg/[0.06] p-1"
+    >
+      {['Featured', `All ${projects.length}`].map((label, index) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={archive === Boolean(index)}
+          aria-controls="projects-list"
+          onClick={() => setArchive(Boolean(index))}
+          className={cn(
+            'relative min-h-9 rounded-full px-3 text-[13px] font-medium transition-colors before:absolute before:-inset-y-1 before:inset-x-0 sm:px-5 sm:text-sm',
+            archive === Boolean(index)
+              ? 'bg-surface text-fg shadow-sm ring-1 ring-fg/5 dark:bg-surface-2'
+              : 'text-muted hover:text-fg'
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function Projects() {
-  const {
-    viewer,
-    dialogOpen,
-    viewerLoaded,
-    preloadViewer,
-    onViewerReady,
-    open,
-    navigate,
-    close,
-    onExited,
-    returnFocusRef,
-  } = useProjectViewer();
+  const [archive, setArchive] = useState(false);
+  const { viewer, viewerLoaded, preloadViewer, open, navigate, close, returnFocusRef } =
+    useProjectViewer(setArchive);
 
   const openFeatured = useCallback(
-    (index, options) => open(featuredProjects, index, 'featured', options),
+    (index, opener) => open(featuredProjects, index, 'featured', { opener }),
     [open]
   );
   const openFromArchive = useCallback(
-    (list, index, options) => open(list, index, 'archive', options),
+    (list, index, opener) => open(list, index, 'archive', { opener }),
     [open]
   );
 
-  // Load the viewer as the section comes near, ahead of any click. Hover and
-  // focus on a card or row also start it, for readers who jump straight there.
-  useEffect(() => {
-    const section = document.getElementById('projects');
-    if (!section || !('IntersectionObserver' in window)) return undefined;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        observer.disconnect();
-        preloadViewer();
-      },
-      { rootMargin: '600px 0px' }
-    );
-    observer.observe(section);
-    return () => observer.disconnect();
-  }, [preloadViewer]);
-
   return (
-    <Section id="projects">
+    <Section id="projects" className="max-[360px]:pt-7">
       <Container>
-        <SectionHeader title="Projects" description={DESCRIPTION} />
-        <FeaturedWork
-          projects={featuredProjects}
-          viewerOpen={viewer !== null}
-          onOpen={openFeatured}
-          onPreload={preloadViewer}
+        <SectionHeader
+          title="Projects"
+          className="flex flex-wrap items-center justify-between gap-2"
+          aside={<ViewSwitch archive={archive} setArchive={setArchive} />}
         />
-        <ProjectArchive projects={projects} onOpen={openFromArchive} onPreload={preloadViewer} />
+        <div id="projects-list" className="mt-7 max-[360px]:mt-3 sm:mt-10">
+          {archive ? (
+            <ProjectArchive
+              projects={projects}
+              onOpen={openFromArchive}
+              onPreload={preloadViewer}
+            />
+          ) : (
+            <FeaturedWork
+              projects={featuredProjects}
+              onOpen={openFeatured}
+              onPreload={preloadViewer}
+            />
+          )}
+        </div>
       </Container>
 
-      {viewerLoaded ? (
+      {viewerLoaded && (
         <Suspense fallback={null}>
           <ProjectViewer
             viewer={viewer}
-            open={dialogOpen}
             onNavigate={navigate}
             onClose={close}
-            onExited={onExited}
-            onReady={onViewerReady}
             returnFocusRef={returnFocusRef}
           />
         </Suspense>
-      ) : null}
+      )}
     </Section>
   );
 }

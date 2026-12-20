@@ -1,64 +1,43 @@
 import { Search } from 'lucide-react';
-import { Kbd, ModKey } from '@/components/primitives/Tag';
 import { cn } from '@/lib/utils';
 import { PALETTE_SHORTCUT_ARIA } from './platform';
 import { ICON_BUTTON } from './styles';
 
-/** The name, linking back to the top of the page. */
 export function Wordmark({ onClick, className }) {
   return (
     <a
       href="#top"
       onClick={onClick}
-      className={cn(
-        'type-heading inline-flex h-11 shrink-0 items-center whitespace-nowrap text-[15px] text-fg',
-        className
-      )}
+      aria-label="Rohan Malhotra, home"
+      className={cn('brand-mark inline-flex h-11 items-center', className)}
     >
-      Rohan Malhotra
+      <svg viewBox="0 0 64 32" fill="currentColor" aria-hidden="true">
+        <g transform="translate(6 2) skewX(-11)">
+          <path
+            fillRule="evenodd"
+            d="M0 28V0h13.5C21 0 24 3.9 24 9.2c0 4.2-2.3 7.5-6.3 8.8L25 28h-9.2l-6.1-9H8v9zM8 6.7v6h5c2 0 3.1-1.3 3.1-3S15 6.7 13 6.7z"
+          />
+          <path d="M25.5 28V0h8.4l7 12.3L47.7 0h8.4v28h-7.7V12.2l-7.2 12.3h-1L33 12.2V28z" />
+        </g>
+      </svg>
     </a>
   );
 }
 
-/**
- * Opens the command palette. Icon only on small screens; icon and shortcut on
- * desktop. `onIntent` runs on hover or focus, ahead of the click, so the
- * palette's code can start loading.
- */
-export function SearchButton({ ref, onClick, onIntent, className }) {
+export function SearchButton({ onClick, onIntent }) {
   return (
     <button
-      ref={ref}
       type="button"
       onClick={onClick}
       onPointerEnter={onIntent}
       onFocus={onIntent}
       aria-label="Search"
+      title="Search (⌘K or Ctrl+K)"
       aria-haspopup="dialog"
       aria-keyshortcuts={PALETTE_SHORTCUT_ARIA}
-      className={cn(ICON_BUTTON, 'lg:w-auto lg:gap-2 lg:pl-2.5 lg:pr-2', className)}
+      className={ICON_BUTTON}
     >
-      <Search className="size-[18px] lg:size-4" strokeWidth={1.75} aria-hidden="true" />
-      <Kbd className="hidden lg:inline-flex">
-        <ModKey space />K
-      </Kbd>
+      <Search size={19} strokeWidth={1.9} aria-hidden="true" />
     </button>
-  );
-}
-
-/** Two-line menu icon, drawn on the same 24px grid and stroke as the lucide icons. */
-export function MenuIcon({ className }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      aria-hidden="true"
-      className={cn('size-5', className)}
-    >
-      <path d="M4 9h16M4 15h16" />
-    </svg>
   );
 }

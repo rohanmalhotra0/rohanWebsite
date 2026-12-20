@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <rect width="640" height="400" fill="#131419"/>
+  <g stroke="#827757" stroke-width=".8">
+    <circle cx="320" cy="200" r="177"/>
+    <circle cx="320" cy="200" r="167" stroke-dasharray="1 6" stroke-width="6"/>
+    <circle cx="320" cy="200" r="154"/>
+    <path d="M320 0v400M0 200h640" stroke-dasharray="2 6"/>
+    <ellipse cx="320" cy="200" rx="304" ry="106" transform="rotate(-32 320 200)"/>
+    <ellipse cx="320" cy="200" rx="304" ry="106" transform="rotate(32 320 200)"/>
+  </g>
+  <g fill="#f6ebbf">
+    <circle cx="76" cy="132" r="2"/>
+    <circle cx="224" cy="51" r="4"/>
+    <circle cx="416" cy="349" r="4"/>
+    <circle cx="528" cy="271" r="2"/>
+    <circle cx="108" cy="308" r="2"/>
+    <circle cx="552" cy="91" r="3"/>
+    <circle cx="199" cy="207" r="2"/>
+    <circle cx="428" cy="153" r="2"/>
+    <path d="M322 92a108 108 0 1 0 106 118A94 94 0 0 1 322 92Z"/>
+    <path d="M369 113q3 37 33 38-30 3-33 38-3-35-33-38 30-1 33-38Z"/>
+    <path d="M118 201q2 21 18 22-16 2-18 22-2-20-18-22 16-1 18-22Z"/>
+    <path d="M491 43q2 21 18 22-16 2-18 22-2-20-18-22 16-1 18-22Z"/>
+  </g>
+</svg>

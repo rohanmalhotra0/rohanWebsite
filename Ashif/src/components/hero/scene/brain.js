@@ -21,6 +21,7 @@ export const STATUS = {
   return: 'returning',
   present: 'returning',
   trick: 'waving',
+  scan: 'scanning',
 };
 
 const MESSAGES = {
@@ -29,6 +30,8 @@ const MESSAGES = {
   lift: 'The robot picked up the toy.',
   drop: 'The robot brought the toy back.',
   trick: 'The robot waved.',
+  dance: 'The robot is dancing.',
+  scan: 'A light sweeps up the robot to reveal its shape.',
 };
 
 /**
@@ -191,7 +194,7 @@ export function createBrain({ ctl, rig, toys, scene, home, viewer, onChange, can
           arm.mode = 'carry';
           arm.rate = 6;
         }
-        if (time > DANCE + 0.3) go('return');
+        if (time > DANCE + 0.3) go(holding ? 'return' : 'idle');
         break;
 
       case 'lift':
@@ -237,9 +240,14 @@ export function createBrain({ ctl, rig, toys, scene, home, viewer, onChange, can
           letGo();
           onChange(state, MESSAGES.drop);
         }
-        if (time > 2.9) go('idle');
+        if (time > 1.85) go('idle');
         break;
       }
+
+      case 'scan':
+        ctl.stop();
+        arm.mode = 'stow';
+        break;
 
       case 'trick':
         ctl.stop();
@@ -295,6 +303,23 @@ export function createBrain({ ctl, rig, toys, scene, home, viewer, onChange, can
       go('track', MESSAGES.track);
     },
 
+    // Exit can happen mid-grasp, with the toy parented to a moving jaw.
+    // Detach both toys before restoring the home pose and idle behaviour.
+    reset(at, heading) {
+      for (const t of toys) {
+        scene.add(t.mesh);
+        t.mesh.layers.set(0);
+        t.mesh.visible = false;
+        t.state = 'hidden';
+      }
+      toy = toys[0];
+      toy.rest(at, heading);
+      holding = false;
+      pointer.on = false;
+      wanderIn = 2.4;
+      go('idle');
+    },
+
     /** Put a toy down at rest (the one lying on the floor at first). */
     place(at, heading) {
       takeToy().rest(at, heading);
@@ -321,9 +346,15 @@ export function createBrain({ ctl, rig, toys, scene, home, viewer, onChange, can
       onChange(state, MESSAGES.place);
     },
 
-    /** Clicked the robot: wave, when it's not busy. */
-    poke() {
-      if (state === 'idle') go('trick', MESSAGES.trick);
+    endScan() {
+      if (state === 'scan') go('idle');
+    },
+
+    /** Manual tricks never interrupt a fetch or a toy drag. */
+    perform(action) {
+      if (state !== 'idle') return false;
+      go(action, MESSAGES[action]);
+      return true;
     },
   };
 }

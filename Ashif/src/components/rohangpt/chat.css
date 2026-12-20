@@ -1,0 +1,90 @@
+.portfolio-chat {
+  position: fixed;
+  inset: var(--chat-top, 0px) 0 auto;
+  width: min(100%, 38rem);
+  height: min(37rem, calc(var(--chat-height, 100dvh) - 3rem));
+  margin: max(1.5rem, calc((var(--chat-height, 100dvh) - 37rem) / 2)) auto 0;
+  padding: 0;
+  border: none;
+  border-radius: 1.5rem;
+  background: var(--surface);
+  color: var(--fg);
+  overflow: hidden;
+  box-shadow: 0 24px 90px rgb(0 0 0 / 20%);
+}
+
+.portfolio-chat::backdrop {
+  background-color: rgb(10 15 25 / 34%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+@media (max-width: 40rem), (max-height: 32rem) {
+  .portfolio-chat .chat-titlebar {
+    touch-action: none;
+    user-select: none;
+    padding-top: 1rem;
+  }
+
+  .portfolio-chat .chat-titlebar::before {
+    content: '';
+    position: absolute;
+    inset: 0.5rem 0 auto;
+    width: 2.25rem;
+    height: 5px;
+    margin-inline: auto;
+    border-radius: 10px;
+    background: var(--line-strong);
+  }
+
+  .portfolio-chat {
+    --sheet-size: min(40rem, calc(var(--chat-height, 100dvh) - env(safe-area-inset-top, 0px) - 0.75rem));
+    height: var(--sheet-size);
+    max-height: none;
+    max-width: none;
+    margin-top: calc(var(--chat-height, 100dvh) - var(--sheet-size));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portfolio-chat[open] {
+    animation: portfolio-sheet-in 220ms var(--ease-out-quart);
+  }
+}
+
+@keyframes portfolio-sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+}
+
+/* Very little vertical space remains above the iPhone landscape keyboard. */
+.portfolio-chat[data-compact] {
+  --sheet-size: var(--chat-height);
+  padding-bottom: 0;
+}
+
+.portfolio-chat[data-compact] .chat-titlebar {
+  padding-block: 0;
+}
+
+.portfolio-chat[data-compact] .chat-titlebar::before {
+  display: none;
+}
+
+.portfolio-chat[data-compact] form {
+  padding-block: 4px 10px;
+}
+
+.portfolio-chat[data-compact] .chat-clear {
+  position: absolute;
+  top: 0;
+  right: 4rem;
+}
+
+.portfolio-chat textarea {
+  max-height: max(44px, calc(var(--chat-height, 100dvh) / 4));
+}

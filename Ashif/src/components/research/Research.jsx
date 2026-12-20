@@ -1,20 +1,15 @@
-import { useId } from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import Reveal from '@/components/primitives/Reveal';
+import { ArrowUpRight, FileText } from 'lucide-react';
 import { Container, Section, SectionHeader } from '@/components/primitives/Section';
 import { research } from '@/data/portfolioData';
+import { cn } from '@/lib/utils';
 import { dropSrcSetOnError, THUMBNAIL_SIZES, thumbnailSrcSet } from './thumbnail';
 
 export default function Research() {
   return (
     <Section id="research">
       <Container>
-        <SectionHeader
-          title="Research"
-          description="Two are published on VTechWorks, Virginia Tech’s research repository. The newest came out of my work at Kalshi."
-        />
-
-        <ul className="mt-12 border-t border-line sm:mt-16">
+        <SectionHeader title="Research" />
+        <ul className="mt-7 grid divide-y divide-line border-y border-line sm:mt-10 md:grid-cols-3 md:gap-6 md:divide-y-0 md:border-0 lg:gap-8">
           {research.map((paper, index) => (
             <Paper key={paper.title} paper={paper} index={index} />
           ))}
@@ -24,119 +19,80 @@ export default function Research() {
   );
 }
 
-function Paper({ paper, index }) {
-  const titleId = useId();
+const paperColors = [
+  'bg-[#dce6fb] dark:bg-[#2a3a60]',
+  'bg-[#dbebe7] dark:bg-[#203b3a]',
+  'bg-[#e9e4f5] dark:bg-[#393456]',
+];
 
+function Paper({ paper, index }) {
+  const venue = paper.venue || paper.keywords?.join(', ');
   return (
-    <Reveal as="li" delay={index * 0.05} className="border-b border-line last:border-b-0">
-      <article
-        aria-labelledby={titleId}
-        className="grid gap-6 py-10 sm:py-12 md:grid-cols-12 md:gap-8"
-      >
-        <div className="md:col-span-7">
-          <h3
-            id={titleId}
-            className="type-heading text-balance text-[1.625rem] leading-[1.15] text-fg"
-          >
+    <li className="grid grid-cols-[23%_1fr] items-start gap-x-4 py-6 sm:gap-x-6 md:flex md:flex-col md:py-0">
+      <a href={paper.liveUrl} target="_blank" rel="noreferrer" className="group contents">
+        {/* Fan the two sheets apart on focus, keeping the scans themselves unaltered. */}
+        <div
+          className={cn(
+            'relative grid aspect-[4/5] w-full place-items-center overflow-hidden rounded-xl md:aspect-[1.9] md:rounded-[18px]',
+            paperColors[index % paperColors.length]
+          )}
+        >
+          <span className="absolute top-[17%] w-[70%] -rotate-[7deg] rounded-[2px] bg-white shadow-md transition-transform duration-500 ease-out-expo group-hover:-rotate-[11deg] group-focus-visible:-rotate-[11deg] md:w-[59%]">
+            <img
+              src={paper.imageUrl}
+              srcSet={thumbnailSrcSet(paper.imageUrl)}
+              sizes={THUMBNAIL_SIZES}
+              onError={dropSrcSetOnError}
+              alt=""
+              width="600"
+              height="400"
+              loading="lazy"
+              decoding="async"
+              className="aspect-[3/4] w-full origin-bottom translate-x-[-4%] rotate-[11deg] rounded-[2px] bg-white object-contain object-top p-[5%] shadow-lg transition-transform duration-500 ease-out-expo group-hover:-translate-y-[6%] group-hover:rotate-[17deg] group-focus-visible:-translate-y-[6%] group-focus-visible:rotate-[17deg] dark:brightness-90"
+            />
+          </span>
+        </div>
+        <div className="md:mt-5">
+          <p className="text-[13px] font-medium text-subtle">
+            {[paper.year, venue].filter(Boolean).join(' · ')}
+          </p>
+          <h3 className="mt-1.5 text-lg leading-tight font-semibold tracking-[-0.03em] text-pretty transition-colors group-hover:text-accent-strong group-focus-visible:underline md:text-[22px]">
             {paper.title}
-            {paper.subtitle ? (
-              <span className="mt-1.5 block font-sans text-base font-normal leading-6 tracking-normal text-muted [font-stretch:100%]">
+            {paper.subtitle && (
+              <span className="mt-1.5 block text-sm leading-snug font-normal tracking-normal text-muted">
                 {paper.subtitle}
               </span>
-            ) : null}
+            )}
+            <span className="sr-only"> (PDF, opens in a new tab)</span>
           </h3>
-          <p className="mt-3 text-sm leading-6 text-subtle">
-            {[paper.authors, paper.year, paper.venue].filter(Boolean).join(' · ')}
-          </p>
-          <p className="mt-4 max-w-[62ch] text-pretty text-[15px] leading-7 text-muted sm:text-base">
-            {paper.description}
-          </p>
-          {paper.liveUrl || paper.externalUrl ? (
-            // 44px tap targets; the negative margin keeps the visual rhythm.
-            <div className="-mb-3 mt-3 flex flex-wrap gap-x-6">
-              {paper.liveUrl ? (
-                <PaperLink href={paper.liveUrl} title={paper.title}>
-                  Read paper (PDF)
-                </PaperLink>
-              ) : null}
-              {paper.externalUrl ? (
-                <PaperLink href={paper.externalUrl} title={paper.title}>
-                  VTechWorks
-                </PaperLink>
-              ) : null}
-            </div>
-          ) : null}
         </div>
-
-        {paper.imageUrl ? (
-          <div className="order-first md:order-none md:col-span-5 md:mt-1.5 lg:col-span-4 lg:col-start-9">
-            <Thumbnail paper={paper} />
-          </div>
-        ) : null}
-      </article>
-    </Reveal>
-  );
-}
-
-/** The title goes into the accessible name so a list of links still says which paper. */
-function PaperLink({ href, title, children }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="link inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-fg"
-    >
-      {children}
-      <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-subtle" />
-      <span className="sr-only">
-        : {title} (opens in a new tab)
-      </span>
-    </a>
-  );
-}
-
-const FRAME = 'block overflow-hidden rounded-lg border border-line bg-surface';
-// Both ratios are narrower than the wider page scans, so cover trims their side
-// margins (one has a capture border on its right edge). White paper is dimmed
-// a touch in dark mode so it doesn't glare.
-const PAGE =
-  'aspect-[16/10] w-full object-cover object-top md:aspect-[3/2] dark:brightness-[0.85]';
-
-/** The first page of the paper. A mouse shortcut to the PDF; the text link is the accessible one. */
-function Thumbnail({ paper }) {
-  const srcSet = thumbnailSrcSet(paper.imageUrl);
-  const imageProps = {
-    src: paper.imageUrl,
-    ...(srcSet ? { srcSet, sizes: THUMBNAIL_SIZES, onError: dropSrcSetOnError } : null),
-    alt: paper.imageAlt ?? '',
-    width: 600,
-    height: 400,
-    loading: 'lazy',
-    decoding: 'async',
-  };
-
-  if (!paper.liveUrl) {
-    return (
-      <div className={FRAME}>
-        <img {...imageProps} className={PAGE} />
+      </a>
+      <div className="col-span-2 mt-3 grow">
+        <p className="text-[13px] leading-5 text-subtle">{paper.authors}</p>
+        <p className="mt-2.5 text-[15px] leading-6 text-pretty text-muted">{paper.description}</p>
       </div>
-    );
-  }
-
-  return (
-    <a
-      href={paper.liveUrl}
-      target="_blank"
-      rel="noreferrer"
-      tabIndex={-1}
-      aria-hidden="true"
-      className={`group/thumb ${FRAME} transition-colors duration-200 hover:border-line-strong`}
-    >
-      <img
-        {...imageProps}
-        className={`${PAGE} transition-[filter] duration-200 dark:group-hover/thumb:brightness-100`}
-      />
-    </a>
+      <div className="col-span-2 mt-2 -mb-3 flex flex-wrap gap-x-5 md:mt-4">
+        <a
+          href={paper.liveUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent-strong hover:underline"
+        >
+          <FileText className="size-4" aria-hidden="true" />
+          Read PDF <span className="sr-only">{paper.title} (opens in a new tab)</span>
+        </a>
+        {paper.externalUrl && (
+          <a
+            href={paper.externalUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg hover:underline"
+          >
+            VTechWorks <ArrowUpRight aria-hidden="true" className="size-4" />
+            <span className="sr-only">{paper.title} (opens in a new tab)</span>
+          </a>
+        )}
+      </div>
+    </li>
   );
 }

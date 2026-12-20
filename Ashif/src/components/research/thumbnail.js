@@ -13,18 +13,8 @@ export const thumbnailSrcSet = (url) => {
   ].join(', ');
 };
 
-/**
- * The slot's rendered width, mirroring the grid in Research.jsx. A column is
- * (content width − 11 gaps × 32px) / 12. From lg the slot is 4 columns: 368px
- * once the 78rem container is full, 100vw − 80px gutters below that. At md it
- * is 5 columns of a 92vw content box; below md it is the full content box.
- */
-export const THUMBNAIL_SIZES = [
-  '(min-width: 1248px) 368px',
-  '(min-width: 1024px) calc(33.3vw - 48px)',
-  '(min-width: 768px) calc(38.3vw - 19px)',
-  '92vw',
-].join(', ');
+// 59% of a third of the page on desktop, a small inset thumbnail on phones.
+export const THUMBNAIL_SIZES = '(min-width: 1280px) 224px, (min-width: 768px) 18vw, 15vw';
 
 /** If a size variant is missing, drop srcset so the browser falls back to `src`. */
 export const dropSrcSetOnError = (event) => {

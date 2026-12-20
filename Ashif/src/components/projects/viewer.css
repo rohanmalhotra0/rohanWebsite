@@ -1,0 +1,70 @@
+.project-sheet {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .project-dialog[open]::backdrop {
+    animation: project-dim 180ms ease-out;
+  }
+
+  .project-sheet {
+    --rise: 12px;
+    animation: project-present 240ms var(--ease-out-expo);
+  }
+
+  .project-slide {
+    animation: project-turn 200ms var(--ease-out-expo);
+  }
+
+  @media (width < 40rem) {
+    .project-sheet {
+      --rise: 72px;
+    }
+  }
+}
+
+@keyframes project-dim {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes project-present {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+}
+
+@keyframes project-turn {
+  from {
+    opacity: 0.35;
+    transform: translateX(calc(var(--direction) * 32px));
+  }
+}
+
+/* A shorter phone can scroll through the write-up while the links stay
+   within thumb reach. Keep the actions inline on larger displays. */
+@media (width < 40rem) {
+  .project-actions {
+    position: sticky;
+    bottom: 0;
+    margin-inline: -1.25rem;
+    padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .project-actions > * {
+    flex: 1;
+  }
+}
+
+.project-dialog[data-closing]::backdrop {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.project-dialog[data-closing] .project-sheet {
+  transform: translateY(18px);
+  transition: transform 150ms ease-in;
+}

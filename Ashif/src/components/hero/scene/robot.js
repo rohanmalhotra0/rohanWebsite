@@ -5,21 +5,21 @@ import { approach, clamp, damp, dampAngle, lerp, smooth, springTo, wrap } from '
 
 // Trot: diagonal pairs swing half a cycle apart, with a short four-foot
 // support phase between swings.
-const PERIOD = 0.5;
+const PERIOD = 0.4;
 const SWING = 0.42;
 const SWING_TIME = PERIOD * SWING;
 const STANCE_TIME = PERIOD - SWING_TIME;
 
-const MAX_SPEED = 0.62;
-const MAX_TURN = 1.7;
-const ACCEL = 1.3;
-const TURN_ACCEL = 5;
+const MAX_SPEED = 0.8;
+const MAX_TURN = 2.4;
+const ACCEL = 2.1;
+const TURN_ACCEL = 9;
 const STANCE_X = DIMS.hipX + DIMS.legOffset;
 const SHOULDER = new Vector3(DIMS.armBase.x, DIMS.armBase.y + DIMS.shoulder, DIMS.armBase.z);
 const JOINTS = ['sh', 'el', 'wr'];
 // Arm folded flat along the back, the gripper over the nose looking down at
 // the floor ahead (so its camera sees the floor at rest).
-const STOW = { yaw: 0, sh: Math.PI + 0.06, el: -(Math.PI - 0.24), wr: -0.75 };
+const STOW = { yaw: 0, sh: Math.PI - 0.025, el: -(Math.PI - 0.288), wr: -0.51 };
 // Dance: one beat every half second. Each beat the body dips and sways to
 // one side while the opposite front foot taps; the arm waves the toy.
 export const BEAT = 0.5;
@@ -322,7 +322,7 @@ export function createController({ root, body, legs, arm }) {
     }
     // Turn in place for large heading errors, otherwise steer while walking.
     s.cmdW = clamp(err * 3.2, -MAX_TURN, MAX_TURN);
-    s.cmdF = Math.abs(err) < 0.8 ? clamp(gap * 1.8, -0.2, MAX_SPEED) * Math.cos(err) ** 2 : 0;
+    s.cmdF = Math.abs(err) < 0.8 ? clamp(gap * 2.6, -0.2, MAX_SPEED) * Math.cos(err) ** 2 : 0;
     s.cmdL = 0;
     return false;
   }
@@ -343,9 +343,9 @@ export function createController({ root, body, legs, arm }) {
     }
     const c = Math.cos(s.yaw);
     const sn = Math.sin(s.yaw);
-    s.cmdF = clamp((dx * sn + dz * c) * 1.6, -0.25, 0.25);
-    s.cmdL = clamp((dx * c - dz * sn) * 1.6, -0.2, 0.2);
-    s.cmdW = clamp(err * 3, -MAX_TURN, MAX_TURN);
+    s.cmdF = clamp((dx * sn + dz * c) * 2.5, -0.34, 0.34);
+    s.cmdL = clamp((dx * c - dz * sn) * 2.5, -0.29, 0.29);
+    s.cmdW = clamp(err * 4.3, -MAX_TURN, MAX_TURN);
     return false;
   }
 
@@ -367,9 +367,18 @@ export function createController({ root, body, legs, arm }) {
 
     /** Snap to a pose with no transitions (used for the first frame). */
     reset(x, z, yaw, look) {
-      Object.assign(s, { x, z, yaw, vf: 0, vl: 0, w: 0, time: 0, walking: false, gaitMix: 0 });
+      Object.assign(s, {
+        x, z, yaw, vf: 0, vl: 0, w: 0, time: 0, accel: 0, phase: 0,
+        walking: false, gaitMix: 0, crouch: 0, sit: 0, look: 1, twist: 0,
+        nod: 0, dance: 0, danceTarget: 0, danceClock: 0,
+      });
+      Object.assign(armCtl, { mode: 'stow', grip: 0, align: null, neck: 0, clock: 0 });
       stop();
-      for (const f of feet) nominal(f.leg, x, z, yaw, f.pos);
+      for (const f of feet) {
+        nominal(f.leg, x, z, yaw, f.pos);
+        f.swing = false;
+        f.lift = f.tap = 0;
+      }
       gaze.target.copy(look);
       gaze.pos.copy(look);
       gaze.vel.set(0, 0, 0);

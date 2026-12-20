@@ -33,7 +33,7 @@ function stripHoisted(html) {
 // The hero poster depends on the theme, which is only known in the browser.
 // Its srcset and src are set by an inline script right after #root (before
 // first paint), so the preload scanner never fetches the wrong theme's image.
-const POSTER = /<img\b([^>]*?)\ssrc="(\.\/img\/hero\/robot-)light(\.webp)"([^>]*?)\ssrcSet="([^"]*)"/;
+const POSTER = /<img\b([^>]*?)\ssrc="(\.\/img\/hero\/robot-)light(\.webp(?:\?v=\d+)?)"([^>]*?)\ssrcSet="([^"]*)"/;
 const POSTER_SCRIPT = `<script>(function(){var i=document.querySelector('#root img[data-hero-poster]');if(!i)return;var t=document.documentElement.dataset.theme==='dark'?'dark':'light';i.srcset=i.getAttribute('data-srcset-'+t);i.src=i.getAttribute('data-src-'+t);})();</script>`;
 
 try {

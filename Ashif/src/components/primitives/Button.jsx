@@ -3,9 +3,9 @@ import { cn } from '@/lib/utils';
 const variants = {
   // Ink button: black on paper, paper on graphite.
   primary: 'bg-fg text-bg hover:bg-fg/85',
-  // Safety orange. Use for at most one thing per view.
+  // Cobalt. Use for at most one thing per view.
   accent: 'bg-accent text-accent-ink hover:brightness-110',
-  secondary: 'border border-line-strong bg-transparent text-fg hover:bg-fg/[0.05]',
+  secondary: 'border border-line bg-surface text-fg shadow-[var(--raised)] hover:border-line-strong hover:bg-surface-2',
   ghost: 'text-muted hover:bg-fg/[0.05] hover:text-fg',
 };
 
@@ -40,7 +40,7 @@ export default function Button({
       target={isExternal ? '_blank' : undefined}
       rel={isExternal ? 'noreferrer' : undefined}
       className={cn(
-        'inline-flex select-none items-center justify-center whitespace-nowrap rounded-lg font-medium transition-[background-color,color,filter,transform] duration-150 ease-out active:translate-y-px disabled:pointer-events-none disabled:opacity-50',
+        'inline-flex select-none items-center justify-center whitespace-nowrap rounded-full font-semibold tracking-[-0.015em] transition-[background-color,color,filter,scale] duration-150 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50',
         variants[variant],
         sizes[size],
         className

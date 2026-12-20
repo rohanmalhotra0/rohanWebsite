@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import useMediaQuery from '@/hooks/useMediaQuery';
 import { OPEN_PALETTE } from '@/lib/events';
-
-/**
- * Live prefers-reduced-motion. Used instead of motion's own hook and
- * MotionConfig, which read the setting once and log a dev warning.
- */
-export const useReducedMotion = () => useMediaQuery('(prefers-reduced-motion: reduce)');
 
 /**
  * True once the page has scrolled more than `threshold` px. rAF-throttled.
@@ -58,12 +51,11 @@ const isOnScreen = (el) => {
 /**
  * Scrollspy over `ids` (a stable array of section ids).
  * - `active`: the current section id, or null in the hero.
- * - `last`: the most recent non-null id (lets the marker fade out in place).
  * - `lockTo(id)`: move the marker to `id` now and ignore the sections passed
  *   on the way while the smooth scroll runs.
  */
 export function useScrollSpy(ids) {
-  const [state, setState] = useState({ active: null, last: null });
+  const [active, setActive] = useState(null);
   const visible = useRef(new Map());
   const order = useRef([]);
   const atBottom = useRef(false);
@@ -72,9 +64,7 @@ export function useScrollSpy(ids) {
 
   const select = useCallback((id) => {
     const next = !id || id === 'top' ? null : id;
-    setState((prev) =>
-      prev.active === next ? prev : { active: next, last: next ?? prev.last }
-    );
+    setActive(next);
   }, []);
 
   const sync = useCallback(() => {
@@ -180,7 +170,7 @@ export function useScrollSpy(ids) {
 
   useEffect(() => () => navigation.current?.stop(), []);
 
-  return { active: state.active, last: state.last, lockTo };
+  return { active, lockTo };
 }
 
 // Scroll locking is reference-counted so the menu and palette can overlap.
@@ -273,7 +263,7 @@ export function useModalFocus(open, { initialRef, containerRef, returnRef }) {
       // A re-run while already open (StrictMode, or a modal that mounts open,
       // like the lazily loaded palette) must not take the modal's own field
       // as the place to return to.
-      if (!containerRef.current?.contains(current)) {
+      if (returnRef?.current || !containerRef.current?.contains(current)) {
         returnTo.current = returnRef?.current ?? current;
       }
       restore.current = true;
@@ -301,7 +291,10 @@ export function useVisualViewportHeight(ref) {
     const viewport = window.visualViewport;
     const node = ref.current;
     if (!viewport || !node) return undefined;
-    const update = () => node.style.setProperty('--vvh', `${viewport.height}px`);
+    const update = () => {
+      node.style.setProperty('--vvh', `${viewport.height}px`);
+      node.toggleAttribute('data-compact', viewport.height < 180);
+    };
     update();
     viewport.addEventListener('resize', update);
     return () => viewport.removeEventListener('resize', update);

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Rohan Malhotra · Phone preview</title>
+    <link rel="icon" href="/favicon.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #e5e9ef;
+        color: #141622;
+        font:
+          14px -apple-system,
+          system-ui,
+          sans-serif;
+      }
+      header {
+        background: #fff;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        box-shadow: 0 1px 3px #1629450a;
+      }
+      strong {
+        font-size: 16px;
+        letter-spacing: -0.035em;
+        margin-right: auto;
+      }
+      a,
+      button,
+      select {
+        border: 1px solid #d5d8df;
+        font: inherit;
+        color: inherit;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: #fff;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      button:hover,
+      a:hover,
+      select:hover {
+        background: #f5f7fb;
+      }
+      main {
+        position: fixed;
+        inset: var(--top, 64px) 0 0;
+        display: grid;
+        place-items: center;
+      }
+      iframe {
+        position: absolute;
+        border: 0;
+        border-radius: 42px;
+        outline: 9px solid #111318;
+        box-shadow: 0 14px 44px #13234440;
+        background: #f5f7fa;
+        transform-origin: center;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Phone preview</strong>
+      <select aria-label="Viewport size">
+        <option value="375,667">Compact · 375 × 667</option>
+        <option value="393,852" selected>Standard · 393 × 852</option>
+        <option value="430,932">Large · 430 × 932</option>
+      </select>
+      <button type="button">Rotate</button>
+      <a href="/">Desktop</a>
+    </header>
+    <main>
+      <iframe title="Portfolio" width="393" height="852"></iframe>
+    </main>
+    <script>
+      const frame = document.querySelector('iframe');
+      const room = new URLSearchParams(location.search).get('room');
+      frame.src = ['park', 'office', 'lab'].includes(room) ? '/?room=' + room : '/';
+      const sizes = document.querySelector('select');
+      let landscape = false;
+      function fit() {
+        const top = document.querySelector('header').offsetHeight;
+        document.documentElement.style.setProperty('--top', top + 'px');
+        const pair = sizes.value.split(',').map(Number);
+        const [width, height] = landscape ? pair.reverse() : pair;
+        frame.width = width;
+        frame.height = height;
+        frame.style.scale = Math.min(
+          1,
+          (innerWidth - 54) / width,
+          (innerHeight - top - 60) / height
+        );
+        frame.style.borderRadius = sizes.selectedIndex ? '40px' : '21px';
+      }
+      window.addEventListener('resize', fit);
+      sizes.addEventListener('change', fit);
+      document.querySelector('button').addEventListener('click', () => {
+        landscape = !landscape;
+        fit();
+      });
+      fit();
+    </script>
+  </body>
+</html>

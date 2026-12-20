@@ -1,22 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpRight, Check, Search, X } from 'lucide-react';
 import { Kbd } from '@/components/primitives/Tag';
 import { focusChat } from '@/lib/events';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
-import {
-  useFocusTrap,
-  useModalFocus,
-  useReducedMotion,
-  useScrollLock,
-  useVisualViewportHeight,
-} from './hooks';
+import { useFocusTrap, useModalFocus, useScrollLock, useVisualViewportHeight } from './hooks';
 import { centerOf, copyText, downloadFile, openExternal } from './navigation';
 import { getPaletteItems, searchPalette } from './paletteItems';
 
-const EASE = [0.16, 1, 0.3, 1];
-const MotionDiv = motion.div;
 const COPIED_MS = 1800;
 
 /**
@@ -27,43 +18,31 @@ const COPIED_MS = 1800;
 export default function CommandPalette({ open, onClose, onNavigate }) {
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
-  const afterExit = useRef(null);
 
   useScrollLock(open);
   useFocusTrap(dialogRef, open);
   const restoreFocus = useModalFocus(open, { initialRef: inputRef, containerRef: dialogRef });
 
-  /** Close; optionally skip giving focus back, or run `after` once the exit animation ends. */
+  /** Close; optionally skip giving focus back, or run `after` once the overlay closes. */
   const requestClose = ({ restore = true, after } = {}) => {
     restoreFocus.current = restore;
-    afterExit.current = after ?? null;
     onClose();
+    if (after) requestAnimationFrame(after);
   };
 
+  if (!open) return null;
   return (
-    <AnimatePresence
-      onExitComplete={() => {
-        const run = afterExit.current;
-        afterExit.current = null;
-        run?.();
-      }}
-    >
-      {open ? (
-        <Palette
-          key="palette"
-          dialogRef={dialogRef}
-          inputRef={inputRef}
-          requestClose={requestClose}
-          onNavigate={onNavigate}
-        />
-      ) : null}
-    </AnimatePresence>
+    <Palette
+      dialogRef={dialogRef}
+      inputRef={inputRef}
+      requestClose={requestClose}
+      onNavigate={onNavigate}
+    />
   );
 }
 
 function Palette({ dialogRef, inputRef, requestClose, onNavigate }) {
   const { theme, toggleTheme } = useTheme();
-  const reduceMotion = useReducedMotion();
   const rootRef = useRef(null);
   const listRef = useRef(null);
   const keyboardMove = useRef(false);
@@ -204,35 +183,16 @@ function Palette({ dialogRef, inputRef, requestClose, onNavigate }) {
     }
   };
 
-  const panel = reduceMotion
-    ? {
-        initial: { opacity: 0 },
-        animate: { opacity: 1 },
-        exit: { opacity: 0, transition: { duration: 0.1 } },
-      }
-    : {
-        initial: { opacity: 0, y: -6, scale: 0.985 },
-        animate: { opacity: 1, y: 0, scale: 1 },
-        exit: { opacity: 0, y: -4, scale: 0.99, transition: { duration: 0.12, ease: EASE } },
-      };
-
   return (
-    <div
-      ref={rootRef}
-      className="fixed inset-0 z-[80] [--palette-top:calc(env(safe-area-inset-top)+0.5rem)] sm:[--palette-top:12vh]"
-    >
-      <MotionDiv
+    <div ref={rootRef} className="palette-overlay fixed inset-0 z-[80]">
+      <div
         aria-hidden="true"
         className="absolute inset-0 bg-fg/[0.14] dark:bg-bg/70"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0, transition: { duration: 0.12 } }}
-        transition={{ duration: 0.15, ease: EASE }}
         onClick={() => requestClose()}
       />
 
       <div className="pointer-events-none relative flex justify-center px-2 pt-[var(--palette-top)] sm:px-6">
-        <MotionDiv
+        <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
@@ -243,13 +203,14 @@ function Palette({ dialogRef, inputRef, requestClose, onNavigate }) {
           onMouseDown={(event) => {
             if (!event.target.closest('input, button')) event.preventDefault();
           }}
-          {...panel}
-          transition={{ duration: reduceMotion ? 0.12 : 0.18, ease: EASE }}
-          style={{ transformOrigin: '50% 0%' }}
-          className="pointer-events-auto flex max-h-[calc(var(--vvh,100dvh)-var(--palette-top)-0.5rem)] w-full max-w-[40rem] flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl dark:border-line-strong"
+          className="palette-view pointer-events-auto flex w-full max-w-[40rem] flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-2xl dark:border-line-strong"
         >
-          <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line pl-4 pr-1.5 sm:pr-3">
-            <Search className="size-[18px] shrink-0 text-subtle" strokeWidth={1.75} aria-hidden="true" />
+          <div className="palette-input flex h-14 shrink-0 items-center gap-3 border-b border-line pl-4 pr-1.5 sm:pr-3">
+            <Search
+              className="size-[18px] shrink-0 text-subtle"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <input
               ref={inputRef}
               type="text"
@@ -272,16 +233,20 @@ function Palette({ dialogRef, inputRef, requestClose, onNavigate }) {
                 setAnnouncement('');
                 if (listRef.current) listRef.current.scrollTop = 0;
               }}
-              className="h-full min-w-0 flex-1 bg-transparent text-base text-fg placeholder:text-subtle focus-visible:outline-hidden sm:text-[15px]"
+              className="h-full min-w-0 flex-1 bg-transparent text-base text-fg placeholder:text-subtle focus-visible:outline-hidden sm:text-[15px] pointer-coarse:text-base"
             />
             <button
               type="button"
               onClick={() => requestClose()}
-              aria-label="Close"
+              aria-label="Esc to close search"
               className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-subtle transition-colors hover:text-fg sm:size-auto sm:p-1 pointer-coarse:size-11"
             >
               <Kbd className="hidden sm:inline-flex pointer-coarse:hidden">Esc</Kbd>
-              <X className="size-5 sm:hidden pointer-coarse:block" strokeWidth={1.75} aria-hidden="true" />
+              <X
+                className="size-5 sm:hidden pointer-coarse:block"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </button>
           </div>
 
@@ -303,7 +268,10 @@ function Palette({ dialogRef, inputRef, requestClose, onNavigate }) {
                   className={cn(group.hideLabel && 'mt-1.5 border-t border-line pt-1.5')}
                 >
                   {group.hideLabel ? null : (
-                    <div id={headingId} className="px-2.5 pb-1 pt-2.5 text-xs font-medium text-subtle">
+                    <div
+                      id={headingId}
+                      className="palette-group-title px-2.5 pb-1 pt-2.5 text-xs font-medium text-subtle"
+                    >
                       {group.label}
                     </div>
                   )}
@@ -345,7 +313,7 @@ function Palette({ dialogRef, inputRef, requestClose, onNavigate }) {
           <p role="status" className="sr-only">
             {announcement || (hasQuery ? `${count} ${count === 1 ? 'result' : 'results'}` : '')}
           </p>
-        </MotionDiv>
+        </div>
       </div>
     </div>
   );
@@ -404,7 +372,11 @@ function Option({ id, entry, active, copied, onHover, onSelect }) {
         </span>
       ) : null}
       {item.external ? (
-        <ArrowUpRight className="size-3.5 shrink-0 text-subtle" strokeWidth={1.75} aria-hidden="true" />
+        <ArrowUpRight
+          className="size-3.5 shrink-0 text-subtle"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
       ) : null}
     </div>
   );

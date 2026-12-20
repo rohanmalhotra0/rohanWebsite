@@ -39,8 +39,8 @@ void main() {
 
 // Mono tint per theme: ink on paper in light mode, cool graphite in dark.
 const TINTS = {
-  light: { dark: 0x24221e, light: 0xf5f3ec, back: 0xdad7cf },
-  dark: { dark: 0x0b0c0b, light: 0xd3d6ce, back: 0x1c1d1b },
+  light: { dark: 0x141d32, light: 0xf4f8ff, back: 0xd9e1ee },
+  dark: { dark: 0x080e16, light: 0xd6e0f5, back: 0x192436 },
 };
 
 const _box = new Box3();

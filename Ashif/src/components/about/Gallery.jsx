@@ -1,26 +1,30 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Images } from 'lucide-react';
 import { photos } from '@/data/portfolioData';
 import { cn } from '@/lib/utils';
-import { srcSetFor, thumbnailSizes } from './images';
+import { srcSetFor } from './images';
 
-// photos[0] is the portrait, shown on its own.
-const gallery = photos.slice(1);
-const totalAspect = gallery.reduce((total, photo) => total + photo.width / photo.height, 0);
+// The full album follows the order of the three visible photographs.
+const coverIds = ['portrait', 'paragliding', 'basketball'];
+const album = [
+  ...coverIds.map((id) => photos.find((photo) => photo.id === id)).filter(Boolean),
+  ...photos.filter(({ id }) => !coverIds.includes(id)),
+];
+const cover = album.slice(0, 3);
+function OpenOriginal({ photos, view }) {
+  useEffect(() => {
+    if (view) window.location.assign(photos[view.index].src);
+  }, [photos, view]);
+  return null;
+}
 
-// The viewer is not in the main bundle. It is mounted (closed) once the photos
-// come within half a screen, or on first hover/focus of a thumbnail, rather than
-// on click: a lazy component suspends on its first render and React holds back
-// the reveal, so mounting early is what makes the first open instant (touch
-// included, where hover only fires with the tap). If it can't load, thumbnails do nothing.
-const Lightbox = lazy(() => import('./Lightbox').catch(() => ({ default: () => null })));
+const Lightbox = lazy(() => import('./Lightbox').catch(() => ({ default: OpenOriginal })));
 
 export default function Gallery({ className }) {
   const [view, setView] = useState(null);
   const [viewerWanted, setViewerWanted] = useState(false);
   const list = useRef(null);
-  const buttons = useRef([]);
-
-  const wantViewer = () => setViewerWanted(true);
+  const opener = useRef(null);
 
   useEffect(() => {
     if (viewerWanted || !list.current || !('IntersectionObserver' in window)) return;
@@ -28,92 +32,85 @@ export default function Gallery({ className }) {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) setViewerWanted(true);
       },
-      { rootMargin: '0px 0px 50% 0px' }
+      { rootMargin: '240px' }
     );
     observer.observe(list.current);
     return () => observer.disconnect();
   }, [viewerWanted]);
 
-  const open = (index) => {
+  function open(event, index) {
+    opener.current = event.currentTarget;
     setViewerWanted(true);
     setView({ index, direction: 0 });
-  };
+  }
 
-  const navigate = (direction) =>
-    setView(
-      (current) =>
-        current && {
-          index: (current.index + direction + gallery.length) % gallery.length,
-          direction,
-        }
+  function navigate(direction, target) {
+    setView((current) =>
+      current && {
+        index: target ?? (current.index + direction + album.length) % album.length,
+        direction,
+      }
     );
+  }
 
-  // Back to the thumbnail of the photo that was last on screen.
-  const close = (index) => {
+  function close() {
     setView(null);
-    buttons.current[index]?.focus();
-  };
+    opener.current?.focus({ preventScroll: true });
+  }
 
   return (
     <>
-      <ul
+      <div
         ref={list}
-        aria-label="Photos"
+        role="group"
+        aria-label="Photo album"
         className={cn(
-          // Phones and tablets: a strip that runs to the screen edges, the next photo peeking in.
-          '-mx-[var(--gutter)] -mt-2 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain px-[var(--gutter)] pb-4 pt-2 scroll-px-[var(--gutter)] [--gutter:clamp(1rem,4vw,2.5rem)] [scrollbar-color:var(--line-strong)_transparent] [scrollbar-width:thin]',
-          // Desktop: one justified row. Widths follow each photo's aspect ratio, so every
-          // photo gets the same height and none is cropped.
-          'lg:m-0 lg:gap-5 lg:overflow-visible lg:p-0',
+          'grid aspect-[1.32] w-full grid-cols-[1.46fr_1fr] grid-rows-2 gap-2 sm:gap-3 md:aspect-[1.1] lg:aspect-[1.32]',
           className
         )}
       >
-        {gallery.map((photo, index) => (
-          <li
+        {cover.map((photo, index) => (
+          <button
             key={photo.id}
-            style={{ '--ratio': photo.width / photo.height }}
-            className="w-min shrink-0 snap-start lg:w-auto lg:min-w-0 lg:shrink lg:grow-(--ratio) lg:basis-0"
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={`View ${album.length} photos, starting with ${photo.alt}`}
+            onClick={(event) => open(event, index)}
+            onPointerEnter={() => setViewerWanted(true)}
+            onFocus={() => setViewerWanted(true)}
+            className="group relative min-h-0 cursor-zoom-in overflow-hidden rounded-2xl bg-surface-2 first:row-span-2"
           >
-            <figure>
-              <button
-                ref={(element) => {
-                  buttons.current[index] = element;
-                }}
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => open(index)}
-                onPointerEnter={wantViewer}
-                onFocus={wantViewer}
-                className="group block w-full cursor-zoom-in overflow-hidden rounded-lg bg-surface-2"
-              >
-                <img
-                  src={photo.src}
-                  srcSet={srcSetFor(photo)}
-                  sizes={thumbnailSizes(photo, totalAspect)}
-                  alt={photo.alt}
-                  width={photo.width}
-                  height={photo.height}
-                  loading="lazy"
-                  decoding="async"
-                  className="block h-64 w-auto max-w-none transition-transform duration-500 ease-out-expo motion-safe:group-hover:scale-[1.03] sm:h-72 lg:h-auto lg:w-full"
-                />
-              </button>
-              <figcaption className="mt-3 text-[13px] leading-5 text-subtle">
-                <span className="block font-medium">{photo.label}</span>
-                {photo.caption ? (
-                  <span className="mt-0.5 block text-pretty">{photo.caption}</span>
-                ) : null}
-              </figcaption>
-            </figure>
-          </li>
+            <img
+              src={photo.src}
+              srcSet={srcSetFor(photo)}
+              sizes={index === 0
+                ? '(min-width: 1280px) 330px, (min-width: 768px) 27vw, 55vw'
+                : '(min-width: 1280px) 228px, (min-width: 768px) 18vw, 38vw'}
+              alt={photo.alt}
+              width={photo.width}
+              height={photo.height}
+              loading="lazy"
+              decoding="async"
+              className={cn(
+                'size-full object-cover transition-transform duration-500 ease-out-expo motion-safe:group-hover:scale-[1.045]',
+                photo.id === 'basketball' && 'object-[50%_32%]',
+                photo.id === 'portrait' && 'object-[50%_35%]'
+              )}
+            />
+            {index === 2 && (
+              <span className="absolute right-2 bottom-2 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-black/60 px-3 text-xs font-medium text-white backdrop-blur-sm sm:right-3 sm:bottom-3 sm:text-sm">
+                <Images aria-hidden="true" className="size-4" />
+                {album.length} photos
+              </span>
+            )}
+          </button>
         ))}
-      </ul>
-
-      {viewerWanted ? (
+      </div>
+      {viewerWanted && (
         <Suspense fallback={null}>
-          <Lightbox photos={gallery} view={view} onNavigate={navigate} onClose={close} />
+          <Lightbox photos={album} view={view} onNavigate={navigate} onClose={close} />
         </Suspense>
-      ) : null}
+      )}
     </>
   );
 }

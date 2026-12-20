@@ -1,424 +1,285 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import Button from '@/components/primitives/Button';
 import { TechList } from '@/components/primitives/Tag';
 import { cn } from '@/lib/utils';
-import {
-  EASE,
-  FLIGHT,
-  focalPoint,
-  imageSize,
-  mediaLayoutId,
-  projectLinks,
-  projectMeta,
-} from './projectData';
-import TypeCover from './TypeCover';
+import { imageSize, projectLinks, projectMeta } from './projectData';
 import { lockScroll, preloadImage } from './viewerDom';
+import './viewer.css';
 
-const MotionDiv = motion.div;
-const MotionImg = motion.img;
+function Slide({ project, titleId, onHome }) {
+  const { width, height } = imageSize(project);
+  const links = projectLinks(project);
+  const spot = project.slug === 'spot-vision';
+  return (
+    <article
+      className={cn(
+        'grid items-center gap-5 px-5 pt-2 sm:gap-8 sm:p-7 sm:pt-3',
+        !links.length && !spot && 'pb-[max(2rem,env(safe-area-inset-bottom))]',
+        project.imageUrl && 'lg:grid-cols-[1.45fr_1fr] lg:gap-10 lg:px-9 lg:pb-9'
+      )}
+    >
+      {project.imageUrl && (
+        <div className="grid aspect-[8/5] place-items-center overflow-hidden rounded-2xl bg-surface-2">
+          <img
+            src={project.imageUrl}
+            alt={project.imageAlt || ''}
+            width={width}
+            height={height}
+            draggable="false"
+            className="size-full min-h-0 select-none object-contain"
+          />
+        </div>
+      )}
+      <div>
+        <p className="text-sm text-subtle">{projectMeta(project)}</p>
+        <h2
+          id={titleId}
+          className="type-heading mt-2 text-[28px] leading-[1.1] text-balance sm:text-4xl"
+        >
+          {project.title}
+        </h2>
+        <p className="mt-4 text-base leading-relaxed text-pretty">{project.description}</p>
+        {project.longDescription && (
+          <p className="mt-3 text-[15px] leading-relaxed text-pretty text-muted">
+            {project.longDescription}
+          </p>
+        )}
+        <TechList items={project.tags} className="mt-4" />
+        {(links.length > 0 || spot) && (
+          <div className="project-actions mt-6 flex flex-wrap gap-2">
+            {links.map((link, index) => (
+              <Button
+                key={link.kind}
+                href={link.href}
+                variant={index === 0 ? 'primary' : 'secondary'}
+                size="md"
+              >
+                {link.label}
+                <ArrowUpRight aria-hidden="true" className="size-4" />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </Button>
+            ))}
+            {spot && (
+              <Button type="button" onClick={onHome}>
+                Try the robot <ArrowUpRight aria-hidden="true" className="size-4" />
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
 
-// Floating panels are the one place the site uses a shadow.
-const PANEL_SHADOW = '0 40px 100px -32px rgb(0 0 0 / 0.32), 0 16px 32px -16px rgb(0 0 0 / 0.16)';
-
-const FADE_IN = { duration: 0.3, ease: EASE };
-// On close the text goes first, then the panel and scrim reveal the page, so
-// the two never overlap.
-const TEXT_OUT = { duration: 0.1, ease: 'easeIn' };
-const FADE_OUT = { duration: 0.2, delay: 0.08, ease: EASE };
-
-// `custom` is { first, dir, reduce }: the first slide rises with the panel;
-// later slides come in from the side being browsed toward.
-const MEDIA = {
-  enter: ({ first, dir, reduce }) =>
-    reduce ? { opacity: 0 } : first ? { opacity: 0, y: 12 } : { opacity: 0, x: dir * 32 },
-  show: { opacity: 1, x: 0, y: 0, transition: { duration: 0.4, ease: EASE } },
-  exit: { opacity: 0, transition: { duration: 0.15, ease: 'easeIn' } },
-};
-
-const DETAILS = {
-  enter: ({ first, dir, reduce }) =>
-    reduce ? { opacity: 0 } : first ? { opacity: 0, y: 10 } : { opacity: 0, x: dir * 20 },
-  show: ({ first, reduce }) => ({
-    opacity: 1,
-    x: 0,
-    y: 0,
-    transition: { duration: reduce ? 0.2 : 0.4, ease: EASE, delay: first && !reduce ? 0.12 : 0.05 },
-  }),
-  exit: { opacity: 0, transition: TEXT_OUT },
-};
-
-/** Toolbar icon button; `shortcut` is the key that does the same thing. */
-function IconButton({ label, shortcut, hint, onClick, children }) {
+function IconButton({ label, shortcut, onClick, children }) {
   return (
     <button
       type="button"
-      onClick={onClick}
       aria-label={label}
       aria-keyshortcuts={shortcut}
-      title={`${label} (${hint})`}
-      className="inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-fg/[0.06] hover:text-fg"
+      title={label}
+      onClick={onClick}
+      className="inline-flex size-11 items-center justify-center rounded-full transition-colors hover:bg-fg/[0.06] active:bg-fg/10"
     >
       {children}
     </button>
   );
 }
 
-/**
- * Featured covers keep their 16:10 crop so the flight from the card is a pure
- * move-and-scale. On the first slide of a featured open, the frame shares the
- * card's layoutId and Motion animates it out of the card.
- */
-function ViewerMedia({ project, paired, first, fromHover, custom }) {
-  const { width, height } = imageSize(project);
-
-  if (project.featured) {
-    const flying = paired && first;
-    return (
-      <MotionDiv
-        layoutId={paired ? mediaLayoutId(project.slug) : undefined}
-        // Fly as one solid image: the card hides instead of crossfading.
-        layoutCrossfade={false}
-        transition={FLIGHT}
-        style={{ borderRadius: 8 }}
-        custom={custom}
-        variants={MEDIA}
-        initial={flying ? false : 'enter'}
-        animate="show"
-        exit={paired ? undefined : 'exit'}
-        className="relative aspect-[16/10] overflow-hidden bg-surface-2 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-fg/10"
-      >
-        {project.imageUrl ? (
-          <MotionImg
-            src={project.imageUrl}
-            alt={project.imageAlt || ''}
-            width={width}
-            height={height}
-            draggable="false"
-            // The card's image was zoomed on hover; settle it while it flies.
-            initial={flying && fromHover ? { scale: 1.02 } : false}
-            animate={{ scale: 1 }}
-            transition={FLIGHT.layout}
-            className="size-full object-cover"
-            style={{ objectPosition: focalPoint(project) }}
-          />
-        ) : (
-          <TypeCover project={project} />
-        )}
-      </MotionDiv>
-    );
-  }
-
-  if (!project.imageUrl) {
-    return (
-      <MotionDiv
-        custom={custom}
-        variants={MEDIA}
-        initial="enter"
-        animate="show"
-        exit="exit"
-        className="aspect-[16/10] overflow-hidden rounded-lg border border-line"
-      >
-        <TypeCover project={project} />
-      </MotionDiv>
-    );
-  }
-
-  // Other covers are screenshots of mixed sizes; some are tiny. Show each
-  // whole, centered on a neutral field, and never larger than its pixels.
-  return (
-    <MotionDiv
-      custom={custom}
-      variants={MEDIA}
-      initial="enter"
-      animate="show"
-      exit="exit"
-      className="flex aspect-[16/10] items-center justify-center overflow-hidden rounded-lg bg-surface-2 p-5 sm:p-8"
-    >
-      <img
-        src={project.imageUrl}
-        alt={project.imageAlt || ''}
-        width={width}
-        height={height}
-        decoding="async"
-        draggable="false"
-        className="h-auto max-h-full w-auto max-w-full rounded-md ring-1 ring-fg/10"
-      />
-    </MotionDiv>
-  );
-}
-
-function Slide({ project, viewer, titleId, reduceMotion }) {
-  const isPresent = useIsPresent();
-  const first = viewer.step === 0;
-  const custom = { first, dir: viewer.dir, reduce: reduceMotion };
-  const links = projectLinks(project);
-
-  return (
-    <article className="col-start-1 row-start-1 grid gap-6 px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 sm:gap-8 sm:p-6 lg:grid-cols-12 lg:p-8">
-      {/* Above the details, so the flying image passes over the text. A cover
-          without an image would only repeat the title on phones, so it hides. */}
-      <div
-        className={cn(
-          'relative z-10 lg:col-span-7 xl:col-span-8',
-          !project.imageUrl && !project.featured && 'hidden sm:block'
-        )}
-      >
-        <ViewerMedia
-          project={project}
-          paired={viewer.paired}
-          first={first}
-          fromHover={viewer.fromHover}
-          custom={custom}
-        />
-      </div>
-
-      <div className="lg:relative lg:col-span-5 xl:col-span-4">
-        <MotionDiv
-          custom={custom}
-          variants={DETAILS}
-          initial="enter"
-          animate="show"
-          exit="exit"
-          className="lg:absolute lg:inset-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1"
-        >
-          <h2
-            id={isPresent ? titleId : undefined}
-            className="type-heading text-balance text-3xl leading-[1.05] text-fg sm:text-4xl"
-          >
-            {project.title}
-          </h2>
-          <p className="mt-3 text-sm text-subtle">{projectMeta(project)}</p>
-          <p className="mt-6 max-w-prose text-pretty text-base leading-relaxed text-fg">
-            {project.description}
-          </p>
-          {project.longDescription ? (
-            <p className="mt-4 max-w-prose text-pretty text-base leading-relaxed text-muted">
-              {project.longDescription}
-            </p>
-          ) : null}
-          <TechList items={project.tags} className="mt-6" />
-          {links.length ? (
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              {links.map((link) => (
-                <Button
-                  key={link.kind}
-                  href={link.href}
-                  variant={link.kind === 'live' ? 'primary' : 'secondary'}
-                  size="lg"
-                >
-                  {link.label}
-                  <ArrowUpRight aria-hidden="true" className="size-4" />
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </Button>
-              ))}
-            </div>
-          ) : null}
-        </MotionDiv>
-      </div>
-    </article>
-  );
-}
-
-function ViewerContent({ viewer, titleId, dialogRef, reduceMotion, onNavigate, onClose }) {
-  const { list, index, step } = viewer;
+function Sheet({ viewer, onNavigate, onClose, titleId, onHome }) {
+  const { list, index, dir, step } = viewer;
   const project = list[index];
+  const sheet = useRef(null);
+  const swipe = useRef(null);
+  const dragY = useRef(null);
   const count = list.length;
-  const settle = reduceMotion || viewer.paired ? false : { y: 16 };
 
-  // Each new project starts at the top (the dialog scrolls on small screens).
-  useLayoutEffect(() => {
-    if (step > 0) dialogRef.current?.scrollTo({ top: 0 });
-  }, [step, dialogRef]);
+  useEffect(() => {
+    preloadImage(list[(index + 1) % count].imageUrl);
+    preloadImage(list[(index - 1 + count) % count].imageUrl);
+  }, [list, index, count]);
+
+  // Leave vertical scrolling, edge-back gestures and pinch zoom to Safari.
+  const beginSwipe = (event) => {
+    const touch = event.touches[0];
+    swipe.current =
+      event.touches.length === 1 && touch.clientX > 28 && touch.clientX < innerWidth - 28
+        ? touch
+        : null;
+  };
+  const endSwipe = (event) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start || event.touches.length) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - start.clientX;
+    const dy = end.clientY - start.clientY;
+    if (Math.abs(dx) > Math.max(56, 1.8 * Math.abs(dy))) onNavigate(dx > 0 ? -1 : 1);
+  };
+
+  const settleSheet = (event) => {
+    if (dragY.current === null) return;
+    const offset = event.clientY - dragY.current;
+    dragY.current = null;
+    sheet.current.style.removeProperty('translate');
+    sheet.current.style.removeProperty('transition');
+    if (event.type === 'pointerup' && offset > 80) onClose();
+  };
 
   return (
-    <>
-      <MotionDiv
-        aria-hidden="true"
-        className="fixed inset-0 bg-bg/[0.97]"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1, transition: FADE_IN }}
-        exit={{ opacity: 0, transition: { ...FADE_OUT, duration: 0.25 } }}
-      />
-
-      {/* A click on the margin around the panel closes the viewer. */}
+    <div
+      ref={sheet}
+      className={cn(
+        'project-sheet flex max-h-[calc(100dvh_-_max(1.5rem,env(safe-area-inset-top)))] w-full max-w-2xl flex-col overflow-hidden rounded-t-[26px] bg-surface shadow-2xl transition-[translate] duration-200 sm:max-h-[calc(100dvh_-_3rem)] sm:rounded-[26px]',
+        project.imageUrl && 'lg:max-w-[72rem]'
+      )}
+    >
       <div
-        className="relative flex min-h-full justify-center sm:items-center sm:p-6 lg:p-10"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) onClose();
+        className="flex shrink-0 touch-none items-center gap-2 pt-3 pb-1 pr-2 pl-5 select-none sm:py-2 sm:pr-4 sm:pl-7"
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.target.closest('button') || window.innerWidth >= 640)
+            return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          dragY.current = event.clientY;
+          sheet.current.style.transition = 'none';
+        }}
+        onPointerMove={(event) => {
+          if (dragY.current === null || !event.isPrimary) return;
+          sheet.current.style.translate = `0 ${Math.max(0, event.clientY - dragY.current)}px`;
+        }}
+        onPointerUp={settleSheet}
+        onPointerCancel={settleSheet}
+      >
+        <p className="mr-auto text-sm font-medium text-muted">
+          {index + 1} of {count}
+        </p>
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 left-1/2 h-[5px] w-9 -translate-x-1/2 rounded-full bg-line-strong sm:hidden"
+        />
+        <div className="flex items-center">
+          {count > 1 && (
+            <>
+              <IconButton
+                label="Previous project"
+                shortcut="ArrowLeft"
+                onClick={() => onNavigate(-1)}
+              >
+                <ChevronLeft aria-hidden="true" className="size-5" />
+              </IconButton>
+              <IconButton label="Next project" shortcut="ArrowRight" onClick={() => onNavigate(1)}>
+                <ChevronRight aria-hidden="true" className="size-5" />
+              </IconButton>
+              <span aria-hidden="true" className="mx-2 h-5 w-px bg-line" />
+            </>
+          )}
+          <IconButton label="Close" shortcut="Escape" onClick={() => onClose()}>
+            <X aria-hidden="true" className="size-5" />
+          </IconButton>
+        </div>
+      </div>
+      <p className="sr-only" role="status">
+        {step > 0 && `${project.title}, ${index + 1} of ${count}`}
+      </p>
+      <div
+        key={project.slug}
+        className="min-h-0 overflow-y-auto overscroll-contain"
+        onTouchStart={beginSwipe}
+        onTouchEnd={endSwipe}
+        onTouchCancel={() => {
+          swipe.current = null;
         }}
       >
-        <MotionDiv
-          initial={settle}
-          animate={{ y: 0, transition: { duration: 0.4, ease: EASE } }}
-          exit={settle ? { y: 8, transition: FADE_OUT } : undefined}
-          className="relative flex w-full flex-col sm:max-w-2xl lg:max-w-[84rem]"
-        >
-          <MotionDiv
-            aria-hidden="true"
-            className="absolute inset-0 bg-surface sm:rounded-xl sm:border sm:border-line"
-            style={{ boxShadow: PANEL_SHADOW }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: FADE_IN }}
-            exit={{ opacity: 0, transition: FADE_OUT }}
-          />
-
-          {/* Sticky so Close stays in reach while a long project scrolls on phones;
-              above the image column (z-10), which must clear the details text.
-              On a featured open it fades in as the image lands, not under it. */}
-          <MotionDiv
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { ...FADE_IN, delay: viewer.paired ? 0.15 : 0 } }}
-            exit={{ opacity: 0, transition: TEXT_OUT }}
-            className="sticky top-0 z-20 box-content flex h-14 shrink-0 items-center gap-4 border-b border-line bg-surface pl-4 pr-1.5 pt-[env(safe-area-inset-top)] sm:mx-px sm:mt-px sm:rounded-t-[11px] sm:pl-6 sm:pr-2"
-          >
-            <p className="text-sm tabular-nums text-subtle">
-              {index + 1} of {count}
-            </p>
-            <div className="ml-auto flex items-center">
-              {count > 1 ? (
-                <>
-                  <IconButton
-                    label="Previous project"
-                    shortcut="ArrowLeft"
-                    hint="←"
-                    onClick={() => onNavigate(-1)}
-                  >
-                    <ArrowLeft aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
-                  </IconButton>
-                  <IconButton
-                    label="Next project"
-                    shortcut="ArrowRight"
-                    hint="→"
-                    onClick={() => onNavigate(1)}
-                  >
-                    <ArrowRight aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
-                  </IconButton>
-                  <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-line" />
-                </>
-              ) : null}
-              <IconButton label="Close" shortcut="Escape" hint="Esc" onClick={() => onClose()}>
-                <X aria-hidden="true" className="size-5" strokeWidth={1.75} />
-              </IconButton>
-            </div>
-          </MotionDiv>
-
-          <p className="sr-only" aria-live="polite">
-            {step > 0 ? `${project.title}, ${index + 1} of ${count}` : ''}
-          </p>
-
-          {/* Slides share one grid cell, so the leaving and arriving slides
-              overlap without either leaving the flow. Positioned so it paints
-              above the surface layer. No scroll container in here: one would
-              clip the image mid-flight. */}
-          <div className="relative grid">
-            <AnimatePresence custom={viewer.dir} propagate>
-              <Slide
-                key={project.slug}
-                project={project}
-                viewer={viewer}
-                titleId={titleId}
-                reduceMotion={reduceMotion}
-              />
-            </AnimatePresence>
-          </div>
-        </MotionDiv>
+        <div className={step ? 'project-slide' : ''} style={{ '--direction': dir }}>
+          <Slide project={project} titleId={titleId} onHome={onHome} />
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
-/**
- * The project viewer: a native <dialog> opened with showModal(), which gives
- * focus trapping, Esc, and an inert page. A full-height sheet on phones, a
- * centered two-column panel on large screens. The dialog stays open until the
- * closing animation (including the flight back to the card) has finished.
- */
-export default function ProjectViewer({
-  viewer,
-  open,
-  onNavigate,
-  onClose,
-  onExited,
-  onReady,
-  returnFocusRef,
-}) {
+/** Native dialog owns inertness, focus trapping and Escape. */
+export default function ProjectViewer({ viewer, onNavigate, onClose, returnFocusRef }) {
   const dialogRef = useRef(null);
   const titleId = useId();
-  const reduceMotion = useReducedMotion();
+  const home = useRef(false);
+  const open = Boolean(viewer);
 
-  // Mounted (closed) as soon as its code has loaded; an open that was waiting
-  // for it runs now, before the first paint.
-  useLayoutEffect(() => {
-    onReady(true);
-    return () => onReady(false);
-  }, [onReady]);
-
-  // Opened in a layout effect so the dialog is on screen before Motion
-  // measures the image it is about to fly in. The dialog itself takes focus,
-  // so arrow keys scroll it and Tab starts at the toolbar.
   useLayoutEffect(() => {
     if (!open) return undefined;
     const dialog = dialogRef.current;
-    if (!dialog.open) dialog.showModal();
+    dialog.showModal();
     dialog.focus({ preventScroll: true });
     const unlock = lockScroll();
     return () => {
       unlock();
-      if (dialog.open) dialog.close();
-      const target = returnFocusRef.current;
+      dialog.close();
+      delete dialog.dataset.closing;
+      const target = home.current ? document.getElementById('top') : returnFocusRef.current;
       returnFocusRef.current = null;
-      if (target?.isConnected) target.focus({ preventScroll: true });
+      if (target?.isConnected) {
+        const focusTarget = home.current
+          ? target.querySelector('.robot-stage button:not(:disabled)')
+          : target;
+        focusTarget?.focus({ preventScroll: true });
+        target.scrollIntoView({
+          behavior: 'instant',
+          block: home.current ? 'start' : 'nearest',
+          inline: 'center',
+        });
+      }
+      home.current = false;
     };
   }, [open, returnFocusRef]);
 
-  // Warm the neighbors so prev/next never waits on the network.
-  useEffect(() => {
-    if (!viewer) return;
-    const { list, index } = viewer;
-    preloadImage(list[(index + 1) % list.length].imageUrl);
-    preloadImage(list[(index - 1 + list.length) % list.length].imageUrl);
-  }, [viewer]);
-
-  const onKeyDown = (event) => {
-    if (!viewer || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      event.preventDefault();
-      onNavigate(event.key === 'ArrowRight' ? 1 : -1);
+  const dismiss = () => {
+    const dialog = dialogRef.current;
+    if (!dialog.open || dialog.dataset.closing) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !dialog.animate) {
+      onClose(false, home.current);
+      return;
     }
+    dialog.dataset.closing = 'true';
+    const fade = dialog.animate({ opacity: [1, 0] }, { duration: 150, easing: 'ease-out' });
+    fade.onfinish = () => {
+      if (dialog.dataset.closing) onClose(false, home.current);
+    };
   };
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      // Esc: run the animated close instead of the instant native one.
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        dismiss();
       }}
-      // The browser can still close it on its own (a repeated Esc); sync state.
-      onClose={() => {
-        if (viewer) onClose();
+      onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault();
+          onNavigate(event.key === 'ArrowRight' ? 1 : -1);
+        }
       }}
-      onKeyDown={onKeyDown}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dismiss();
+      }}
       tabIndex={-1}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain border-0 bg-transparent p-0 text-fg outline-none backdrop:bg-transparent"
+      className="project-dialog fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-end justify-items-center overflow-hidden overscroll-contain border-0 bg-transparent p-0 text-fg outline-none backdrop:bg-[#070d1d]/45 open:grid sm:items-center sm:p-6"
     >
-      <AnimatePresence onExitComplete={onExited}>
-        {viewer ? (
-          <ViewerContent
-            key="viewer"
-            viewer={viewer}
-            titleId={titleId}
-            dialogRef={dialogRef}
-            reduceMotion={reduceMotion}
-            onNavigate={onNavigate}
-            onClose={onClose}
-          />
-        ) : null}
-      </AnimatePresence>
+      {viewer && (
+        <Sheet
+          viewer={viewer}
+          titleId={titleId}
+          onNavigate={onNavigate}
+          onClose={dismiss}
+          onHome={() => {
+            home.current = true;
+            dismiss();
+          }}
+        />
+      )}
     </dialog>
   );
 }

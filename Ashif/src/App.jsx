@@ -93,8 +93,8 @@ function Portfolio() {
       <Navbar />
       <main id="main-content">
         <Hero />
-        <Experience />
         <Projects />
+        <Experience />
         <Research />
         <About />
         <Education />
@@ -108,6 +108,13 @@ function Portfolio() {
 
 export default function App() {
   const isResume = useResumeRoute();
+  // On the Vite dev server the browser looks for anchors before React mounts.
+  useLayoutEffect(() => {
+    if (document.getElementById('root').hasAttribute('data-prerendered')) return;
+    const id = window.location.hash.slice(1);
+    if (!id || id.includes('/')) return;
+    document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, []);
 
   return (
     <ThemeProvider>

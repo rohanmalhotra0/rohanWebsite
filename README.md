@@ -14,17 +14,31 @@ npm run lint
 npm run build     # outputs Ashif/dist
 ```
 
+While Vite is running, [phone preview](http://localhost:5173/scripts/phone.html)
+opens the site at three viewport sizes with a rotation control. This page stays
+out of the production build. It shows layout and hot updates. Test gestures and
+Safari-specific behavior on hardware before shipping.
+
 ## Stack
 
-- React 19 + Vite 7, Tailwind CSS v4, `motion` for UI animation.
-- three.js for the hero: a procedurally modeled Spot-style robot that fetches a
-  toy you drag into place or throw with a click, then dances with it. It's
-  code-split, loads after first paint behind a static poster, pauses when
-  off-screen, and stays on the poster (with a "Run demo" button) on software
-  WebGL or very slow devices.
-- Mona Sans (text) through Fontsource, and Hubot Sans (display) as two static
-  cuts made by `Ashif/scripts/subset-hubot.py` (42 KB instead of the 93 KB
-  variable file). Code and key caps use the system monospace font.
+- React 19, Vite 7 and Tailwind CSS v4. Transitions use CSS and the Web Animations API.
+- A procedurally modeled Three.js robot can fetch, wave and dance. Drag to orbit,
+  drag the toy to move it or tap the floor to throw. **Explore** opens the
+  [park](http://localhost:5173/?room=park), [office](http://localhost:5173/?room=office)
+  or [lab](http://localhost:5173/?room=lab) in the same WebGL context. The
+  [phone preview](http://localhost:5173/scripts/phone.html?room=office) also
+  accepts these room links.
+- **How I built it** walks through the real IBM project. In the browser, the
+  camera overlay projects the 3D toy bounds and a state machine drives
+  retrieval. The YOLO11 results describe the real project.
+- Room geometry is generated on demand under `src/components/hero/scene/rooms`.
+  Run `node --test scripts/rooms.test.mjs` from `Ashif` to check floor
+  clearance, camera cutaways and disposal without a browser.
+- Responsive WebP posters paint first. The renderer loads on idle near the
+  viewport and pauses offscreen. Reduced motion, data saver, software WebGL
+  and very slow devices can opt in with the play button.
+- A local variable Mona Sans file covers page headings and body copy.
+  The résumé uses the system serif face and prints on US Letter.
 - Light and dark themes. The site opens in light mode until a visitor picks one.
 - `npm run build` also renders the page on the server
   (`Ashif/src/entry-server.jsx`) and writes that HTML into `dist/index.html`
@@ -65,10 +79,12 @@ kept, undeployed, in `Ashif/source-images`. Papers are in `Ashif/public/papers`
 and logos in `Ashif/public/website-photos`. Use `assetUrl('img/…')` for public
 files so the relative `base` keeps working on GitHub Pages.
 
-The downloadable résumé, `Ashif/public/Rohan_Malhotra_Resume.pdf`, is a copy of
-`resumes/pdf/Rohan_Malhotra_Resume_General.pdf`. After rebuilding the résumés,
-copy it over again. The `#/resume` page is generated from the site data and
-prints on one Letter page.
+The website résumé uses the copy in `Ashif/src/components/resume/resumeData.js`
+and the layout in `Ashif/src/styles/resume.css`. After editing, open `/#/resume`
+in Chromium, print on Letter at 100% with no browser headers or footers, and
+verify the single page before replacing `Ashif/public/Rohan_Malhotra_Resume.pdf`
+and `Ashif/public/website-photos/resume/Rohan_Malhotra_Resume_2026.pdf`.
+The job-specific versions under `resumes/` are separate.
 
 ## RohanGPT
 
